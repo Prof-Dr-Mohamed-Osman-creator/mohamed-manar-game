@@ -1,0 +1,9 @@
+{
+  "appId": "com.mohamedmanar.game",
+  "appName": "محمد ومنار",
+  "webDir": "www",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "force",
+    "backgroundColor": "#fff4f1"
+  }
+}

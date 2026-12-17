@@ -205,7 +205,8 @@ const gcard=(go,t,d,ico)=>`<button class="gc" data-go="${go}">${ico}<span><h3>${
 
 /* ---------- الاتصال المباشر (عبر سيرفرين رسائل مجانيين، بالتوازي) ---------- */
 const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
-const LIBS=['https://cdn.jsdelivr.net/npm/mqtt@5.16.1/dist/mqtt.min.js','https://unpkg.com/mqtt@5.16.1/dist/mqtt.min.js'];
+const inApp=!!window.Capacitor||location.hostname==='localhost';
+const LIBS=(inApp?['mqtt.min.js']:[]).concat(['https://cdn.jsdelivr.net/npm/mqtt@5.16.1/dist/mqtt.min.js','https://unpkg.com/mqtt@5.16.1/dist/mqtt.min.js']);
 const L={mqOk:false,hb2:0,me:store.get('mm_me',null),code:'',st:'off',err:'',seen:0,clients:[],ids:[],did:Math.random().toString(36).slice(2,10),n:0,hb:0,lastQ:null,was:false,sync:false};
 const topic=()=>'mohamed-manar-game/v1/room-'+L.code;
 const linked=()=>L.st==='wait'||L.st==='ok';
@@ -322,7 +323,7 @@ V.live=()=>{let b='';const err=L.st==='err'?`<div class="box"><h3>حصلت مش�
  if(!liveOK)b=`<div class="box"><p style="margin:0">المتصفح ده مش بيدعم اللعب من موبايلين في نفس الوقت. العبوا بالأكواد على واتساب، أو على موبايل واحد.</p></div>`;
  else if(L.st==='ok')b=`<div class="box" style="text-align:center"><h3>اتصلتوا ♥</h3><p>${P[L.me]} و${other()} متصلين ببعض. أي لعبة يفتحها واحد فيكم هتفتح عند التاني.</p></div><button class="btn pri" data-go="home">يلا نختار لعبة</button><button class="link" data-a="liveOff">اقفل الاتصال</button>`;
  else if((L.st==='wait'||L.st==='connecting')&&pair)b=`<div class="box" style="text-align:center"><h3>${L.st==='connecting'?'بنتصل…':'جاهزين ♥'}</h3><p>${L.st==='connecting'?'ثواني وبنوصل.':`مستنيين ${other()} ${L.me===0?'تفتح اللعبة من موبايلها وتدوس «يلا نتصل» وتختار «أنا منار»':'يفتح اللعبة من موبايله ويدوس «يلا نتصل» ويختار «أنا محمد»'}. مفيش أكواد ولا أرقام.`}</p></div><button class="btn pri" data-go="home">نستنى في الصفحة الرئيسية</button><button class="link" data-a="liveOff">إلغاء</button>`;
- else if(L.st==='wait'||L.st==='connecting'){const share=`تعالي/تعالى نلعب «محمد ومنار»: افتح اللعبة ودوس «نلعب سوا من موبايلين» واكتب رقم الغرفة ${L.code}`+(/^https?:/.test(location.protocol)?`\n${location.origin+location.pathname}`:'');
+ else if(L.st==='wait'||L.st==='connecting'){const share=`تعالي/تعالى نلعب «محمد ومنار»: افتح اللعبة ودوس «نلعب سوا من موبايلين» واكتب رقم الغرفة ${L.code}`+(/^https?:/.test(location.protocol)&&!inApp?`\n${location.origin+location.pathname}`:'');
   b=`<div class="box" style="text-align:center"><p style="margin:0">رقم الغرفة</p><div class="big">${esc(L.code)}</div>
   <p>${L.st==='connecting'?'بنتصل بالسيرفر…':`${other()} ${L.me===0?'تفتح اللعبة وتدوس «نلعب سوا من موبايلين» وتكتب الرقم ده':'يفتح اللعبة ويدوس «نلعب سوا من موبايلين» ويكتب الرقم ده'}.`}</p>
   <p class="note">مستنيين ${other()}…</p></div>
@@ -968,6 +969,7 @@ function start(d){S=Object.assign(fresh(),d&&d.S||store.get('mm_state',{}));
 const saveState=()=>{try{store.set('mm_state',snap());const r=store.get('mm_room',null);if(r&&L.st!=='off'&&L.st!=='err'){r.at=Date.now();store.set('mm_room',r)}}catch(e){}};
 addEventListener('pagehide',saveState);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveState()});
+try{const CA=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;if(CA&&CA.addListener)CA.addListener('backButton',()=>{const b=document.querySelector('.bar button');if(b)b.click();else if(CA.exitApp)CA.exitApp()})}catch(e){}
 const h=window.claude&&window.claude.hot;
 if(h&&h.snapshot)h.snapshot(()=>({S:snap()}));
 if(h&&h.ready)h.ready(start);else start(h&&h.data||{});
