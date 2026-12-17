@@ -93,6 +93,7 @@ input.in{width:100%;min-height:52px;border-radius:14px;border:2px solid var(--li
 .card p{font-size:22px;font-weight:800;margin:12px 0 14px;line-height:1.45}
 .steps{margin:0;padding-inline-start:22px}
 .steps li{margin:0 0 8px}
+/* live */.box.live{display:flex;align-items:center;gap:12px}.dotl{flex:none;width:12px;height:12px;border-radius:50%;background:#1fb66a}.dotl.off{background:var(--line)}.box.live .seg{padding:0 14px}
 footer{text-align:center;color:var(--soft);font-size:14px;padding:6px 16px 24px}
 @media (prefers-reduced-motion:reduce){.wh,.pill{transition:none}}
 </style>
@@ -107,11 +108,12 @@ const app=document.getElementById('app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const inClaude=!!window.claude||/claude/i.test(location.hostname);
-const rtcOK=!inClaude&&typeof RTCPeerConnection==='function';
+const liveOK=!inClaude&&typeof WebSocket==='function';
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const W=store.get('mm_wins',[0,0]);
 const saveW=()=>store.set('mm_wins',W);
 const g2=(p,m,f)=>p===0?m:f;
+const digits=s=>String(s).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/\D/g,'');
 let S,DP=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();DP=e;if(S&&S.scr==='home')render()});
 addEventListener('appinstalled',()=>{DP=null;if(S&&S.scr==='home')render()});
@@ -162,6 +164,8 @@ function go(scr){S.scr=scr;render();try{window.scrollTo(0,0)}catch(e){}}
 function bar(t,back){return`<div class="bar"><button data-go="${back||'home'}" aria-label="رجوع">رجوع</button><h2>${t}</h2></div>`}
 function render(){app.innerHTML=(V[S.scr]||V.home)()}
 function heartPath(x,y,s){return`M${x},${y-6*s} C${x-9*s},${y-20*s} ${x-30*s},${y-12*s} ${x-22*s},${y+6*s} L${x},${y+26*s} L${x+22*s},${y+6*s} C${x+30*s},${y-12*s} ${x+9*s},${y-20*s} ${x},${y-6*s}Z`}
+const busy=()=>S.scr==='quiz'&&S.quiz&&(S.quiz.step==='self'||S.quiz.step==='guess');
+function maybeGo(scr){if(S.scr===scr)render();else if(!busy()&&!L.sync)go(scr);else render()}
 
 const hero=()=>`<div class="hero"><h1>محمد ♥ منار</h1><p>ألعاب لاتنين بس</p>
 <svg viewBox="0 0 340 170" aria-hidden="true">
@@ -173,33 +177,114 @@ const hero=()=>`<div class="hero"><h1>محمد ♥ منار</h1><p>ألعاب ل
 <text x="228" y="70" text-anchor="middle" fill="#fff" font-family="Lalezar,Tajawal,sans-serif" font-size="26">منار</text>
 <path d="M158 156 q-12 -10 -2 -14 q8 -2 14 10 q6 -12 14 -10 q10 4 -2 14 z" fill="#ffb627"/>
 </svg></div>`;
-
 const icoDots=`<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="6" width="52" height="52" rx="14" fill="var(--teal)" opacity=".12"/><rect x="16" y="16" width="16" height="16" rx="3" fill="var(--teal)"/><rect x="32" y="32" width="16" height="16" rx="3" fill="var(--rose)"/><g stroke="var(--ink)" stroke-width="3" stroke-linecap="round"><path d="M16 16H48M16 32H48M16 48H32M16 16V48M32 16V48M48 16V32"/></g><g fill="var(--ink)"><circle cx="16" cy="16" r="3.5"/><circle cx="32" cy="16" r="3.5"/><circle cx="48" cy="16" r="3.5"/><circle cx="16" cy="32" r="3.5"/><circle cx="32" cy="32" r="3.5"/><circle cx="48" cy="32" r="3.5"/><circle cx="16" cy="48" r="3.5"/><circle cx="32" cy="48" r="3.5"/><circle cx="48" cy="48" r="3.5"/></g></svg>`;
 const icoQuiz=`<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="6" width="52" height="52" rx="14" fill="var(--rose)" opacity=".12"/><path d="${heartPath(25,30,.8)}" fill="var(--teal)"/><path d="${heartPath(39,30,.8)}" fill="var(--rose)"/><text x="32" y="56" text-anchor="middle" font-family="Lalezar,sans-serif" font-size="14" fill="var(--ink)">؟</text></svg>`;
 const icoWheel=`<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="34" r="24" fill="var(--rose)"/><path d="M32 34 L32 10 A24 24 0 0 1 56 34Z" fill="var(--teal)"/><path d="M32 34 L32 58 A24 24 0 0 1 8 34Z" fill="var(--teal)"/><circle cx="32" cy="34" r="6" fill="#ffb627"/><path d="M26 4 H38 L32 13Z" fill="var(--ink)"/></svg>`;
 const gcard=(go,t,d,ico)=>`<button class="gc" data-go="${go}">${ico}<span><h3>${t}</h3><p>${d}</p></span></button>`;
 
+/* ---------- الاتصال المباشر (عبر سيرفرين رسائل مجانيين، بالتوازي) ---------- */
+const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
+const LIBS=['https://cdn.jsdelivr.net/npm/mqtt@5.16.1/dist/mqtt.min.js','https://unpkg.com/mqtt@5.16.1/dist/mqtt.min.js'];
+const L={me:store.get('mm_me',null),code:'',st:'off',err:'',seen:0,clients:[],ids:[],did:Math.random().toString(36).slice(2,10),n:0,hb:0,lastQ:null,was:false,sync:false};
+const topic=()=>'mohamed-manar-game/v1/room-'+L.code;
+const linked=()=>L.st==='wait'||L.st==='ok';
+const partnerOn=()=>L.st==='ok'&&Date.now()-L.seen<20000;
+const other=()=>L.me==null?'':P[1-L.me];
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+async function getMqtt(){if(window.__MockMqtt)return window.__MockMqtt;if(window.mqtt)return window.mqtt;for(const u of LIBS){try{await loadScript(u);if(window.mqtt)return window.mqtt}catch(e){}}throw new Error('lib')}
+function rerender(){if(['home','live','dots','dotsMenu','quizMenu','quiz','wheel'].includes(S.scr)&&!(S.scr==='wheel'&&Date.now()<WH.until))render()}
+function lsend(m){m.id=L.did+'-'+(++L.n);m.from=L.did;if(m.me==null)m.me=L.me;const s=JSON.stringify(m);
+ for(const c of L.clients){try{if(c.connected)c.publish(topic(),s,{qos:1})}catch(e){}}}
+function liveStop(){if(L.clients.length){try{lsend({t:'bye'})}catch(e){}const cs=L.clients;setTimeout(()=>cs.forEach(c=>{try{c.end(true)}catch(e){}}),300)}
+ L.clients=[];clearInterval(L.hb);L.st='off';L.seen=0;store.set('mm_room',null);
+ if(S.dots&&S.dots.mode==='live')S.dots.mode='local';if(S.wheel)S.wheel.live=false}
+function liveFail(m){liveStop();L.st='err';L.err=m;if(S.scr!=='live')go('live');else render()}
+async function liveStart(code){
+ liveStop();L.code=code;L.st='connecting';L.err='';L.seen=0;L.was=false;store.set('mm_room',{code,me:L.me,at:Date.now()});rerender();
+ let M;try{M=await getMqtt()}catch(e){return liveFail('ما قدرناش نحمّل أداة الاتصال. اتأكدوا إن النت شغال وجرّبوا تاني.')}
+ if(L.code!==code)return;
+ let any=false;
+ L.clients=BROKERS.map(u=>{let c;try{c=M.connect(u,{clientId:'mm_'+L.did+'_'+Math.random().toString(36).slice(2,7),clean:true,reconnectPeriod:3000,connectTimeout:12000,keepalive:30})}catch(e){return null}
+  c.on('connect',()=>{any=true;try{c.subscribe(topic(),{qos:1})}catch(e){}if(L.st==='connecting')L.st='wait';lsend({t:'hello',ack:false});rerender()});
+  c.on('message',(t,b)=>{let m;try{m=JSON.parse(typeof b==='string'?b:(b&&ArrayBuffer.isView(b)?new TextDecoder().decode(b):String(b)))}catch(e){return}onMsg(m)});
+  c.on('error',()=>{});
+  return c}).filter(Boolean);
+ clearInterval(L.hb);L.hb=setInterval(()=>{lsend({t:'ping'});const on=partnerOn();if(on!==L.was){L.was=on;rerender()}},5000);
+ setTimeout(()=>{if(!any&&L.code===code&&L.st==='connecting')liveFail('ما قدرناش نوصل لسيرفر الاتصال. اتأكدوا إن النت شغال وجرّبوا تاني.')},16000);
+}
+function onMsg(m){
+ if(!m||typeof m!=='object'||m.from===L.did)return;
+ if(L.ids.includes(m.id))return;L.ids.push(m.id);if(L.ids.length>300)L.ids.splice(0,100);
+ if(m.t==='hello'&&m.me===L.me){liveFail(`انتوا الاتنين اخترتوا «أنا ${P[L.me]}». واحد فيكم يختار الاسم التاني ويدخل الغرفة من جديد.`);return}
+ if(m.me!==1-L.me)return;
+ L.seen=Date.now();
+ const first=L.st!=='ok';
+ if(first){L.st='ok';L.was=true}
+ if(m.t==='hello'){
+  if(!m.ack)lsend({t:'hello',ack:true});
+  if(S.dots&&S.dots.mode==='live')lsend({t:'dots',g:S.dots,sync:1});
+  if(S.wheel&&S.wheel.live)lsend({t:'wheel',w:S.wheel,sync:1});
+  if(S.quiz&&S.quiz.mode==='live'&&S.quiz.step!=='result'){lsend({t:'quiz',r:S.quiz.r,gid:S.quiz.gid,ts:S.quiz.ts});if(L.lastQ&&L.lastQ.gid===S.quiz.gid)lsend(Object.assign({},L.lastQ))}
+ }
+ L.sync=!!m.sync;
+ if(m.t==='hello'){}
+ else if(m.t==='dots')applyDots(m.g);
+ else if(m.t==='wheel')applyWheel(m.w);
+ else if(m.t==='quiz')applyQuiz(m);
+ else if(m.t==='qans')applyQans(m);
+ else if(m.t==='bye'){L.st='wait';L.seen=0;L.was=false}
+ L.sync=false;
+ if(first&&S.scr==='live')go('home');else if(m.t==='hello'||m.t==='bye'||first)rerender();
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&L.clients.length)lsend({t:'hello',ack:false})});
+const newer=(cur,x)=>!cur||cur.gid!==x.gid?(x.ts||0)>=((cur&&cur.ts)||0):(x.v||0)>(cur.v||0);
+
 /* ---------- الشاشات ---------- */
 const V={};
+function liveBox(){
+ if(!liveOK)return`<div class="box live"><p class="note" style="margin:0">علشان تلعبوا من موبايلين في نفس الوقت، افتحوا اللعبة من رابط التطبيق مش من صفحة Claude.</p></div>`;
+ if(L.st==='ok')return`<div class="box live"><span class="dotl ${partnerOn()?'':'off'}"></span><div style="flex:1"><b>${partnerOn()?`متصلين: ${P[L.me]} ♥ ${other()}`:`${other()} مش فاتح${L.me===0?'ة':''} اللعبة دلوقتي`}</b><div class="note" style="margin:0">الغرفة ${esc(L.code)}${partnerOn()?'. اختاروا أي لعبة وهتفتح عندكم الاتنين.':'. أول ما يرجع هيتوصل لوحده.'}</div></div><button class="seg" data-a="liveOff">خروج</button></div>`;
+ if(L.st==='wait'||L.st==='connecting')return`<div class="box live"><span class="dotl off"></span><div style="flex:1"><b>الغرفة ${esc(L.code)}</b><div class="note" style="margin:0">مستنيين ${other()} ${L.me===0?'تدخل':'يدخل'} الغرفة…</div></div><button class="seg" data-go="live">عرض</button></div>`;
+ return`<button class="btn tea" data-go="live" style="margin-top:14px">نلعب سوا من موبايلين</button>`;
+}
 V.home=()=>`${hero()}<section class="wrap">
 <div class="score"><span class="c0">${SYM[0]} محمد <b>${W[0]}</b></span><small>مرات الفوز</small><span class="c1"><b>${W[1]}</b> منار ${SYM[1]}</span></div>
+${liveBox()}
 <div class="games">
 ${gcard('dotsMenu','شبكة القلوب','وصّلوا الخطوط بالدور، واللي يقفل مربع ياخده.',icoDots)}
 ${gcard('quizMenu','مين يعرف التاني أكتر؟','8 أسئلة: كل واحد يجاوب عن نفسه ويخمّن إجابات التاني.',icoQuiz)}
 ${gcard('wheel','عجلة الكلام الحلو','لفّوا العجلة: سؤال، ذكرى، تحدي، أو مفاجأة.',icoWheel)}
 </div>
-${DP?'<button class="btn tea" data-a="install" style="margin-bottom:6px">ثبّت اللعبة كتطبيق</button>':''}
+${DP?'<button class="btn sec" data-a="install" style="margin-bottom:6px">ثبّت اللعبة كتطبيق</button>':''}
 <button class="link" data-go="help">إزاي نلعب سوا من موبايلين؟</button>
 </section>`;
 
+V.live=()=>{let b='';
+ if(!liveOK)b=`<div class="box"><p style="margin:0">اللعب من موبايلين في نفس الوقت بيشتغل من رابط التطبيق، مش من جوّه صفحة Claude.</p></div>`;
+ else if(L.st==='wait'||L.st==='connecting'){const share=`تعالي/تعالى نلعب «محمد ومنار»: افتح اللعبة ودوس «نلعب سوا من موبايلين» واكتب رقم الغرفة ${L.code}`+(/^https?:/.test(location.protocol)?`\n${location.origin+location.pathname}`:'');
+  b=`<div class="box" style="text-align:center"><p style="margin:0">رقم الغرفة</p><div class="big">${esc(L.code)}</div>
+  <p>${L.st==='connecting'?'بنتصل بالسيرفر…':`${other()} ${L.me===0?'تفتح اللعبة وتدوس «نلعب سوا من موبايلين» وتكتب الرقم ده':'يفتح اللعبة ويدوس «نلعب سوا من موبايلين» ويكتب الرقم ده'}.`}</p>
+  <p class="note">مستنيين ${other()}…</p></div>
+  <div class="row"><button class="btn sec" data-a="copyRoom">انسخ الرقم</button><a class="btn tea" href="https://wa.me/?text=${encodeURIComponent(share)}" target="_blank" rel="noopener">ابعته واتساب</a></div>
+  <button class="link" data-a="liveOff">إلغاء</button>`}
+ else if(L.st==='ok')b=`<div class="box" style="text-align:center"><h3>اتصلتوا ♥</h3><p>${P[L.me]} و${other()} في نفس الغرفة.</p></div><button class="btn pri" data-go="home">يلا نختار لعبة</button>`;
+ else b=`${L.st==='err'?`<div class="box"><h3>حصلت مشكلة</h3><p style="margin:0">${esc(L.err)}</p></div>`:''}
+ <div class="box"><h3>انت مين؟</h3><div class="row">${P.map((n,i)=>`<button class="seg ${L.me===i?'on':''}" data-a="me" data-v="${i}">أنا ${n}</button>`).join('')}</div></div>
+ <div class="box"><h3>واحد فيكم يعمل غرفة</h3><button class="btn pri" data-a="host" ${L.me==null?'disabled':''}>اعمل غرفة جديدة</button></div>
+ <div class="box"><h3>والتاني يدخلها</h3><div class="stack"><input class="in" id="room" inputmode="numeric" maxlength="6" placeholder="رقم الغرفة (6 أرقام)" aria-label="رقم الغرفة"><p class="err" id="rerr"></p><button class="btn tea" data-a="join" ${L.me==null?'disabled':''}>ادخل الغرفة</button></div></div>
+ <p class="note">محتاجين نت على الموبايلين، والموبايلين مش لازم يكونوا على نفس الواي فاي.</p>`;
+ return`${bar('نلعب سوا من موبايلين')}<section class="wrap">${b}</section>`};
+
 V.help=()=>`${bar('إزاي نلعب سوا؟')}<section class="wrap">
-<div class="box"><h3>على موبايل واحد</h3><p>كل الألعاب التلاتة بتشتغل على موبايل واحد، وكل واحد يلعب دوره ويسلّم الموبايل للتاني. ومن غير إنترنت كمان لو فاتحين ملف اللعبة.</p></div>
-<div class="box"><h3>كل واحد من موبايله</h3>
-<ol class="steps"><li><b>مين يعرف التاني أكتر؟</b> كل واحد يلعب نفس الجولة على موبايله، وفي الآخر يطلع له كود يبعته للتاني على واتساب. يحط كل واحد كود التاني وتظهر النتيجة عندكم الاتنين.</li>
-<li><b>شبكة القلوب مباشر:</b> واحد يعمل غرفة ويبعت رقمها، والتاني يكتب الرقم. محتاجة إنترنت، وبتشتغل من نسخة التطبيق، مش من جوّه صفحة Claude.</li></ol>
-${inClaude?'<p class="note">انتوا فاتحين اللعبة دلوقتي من صفحة Claude، فاللعب المباشر مش متاح هنا. الأسئلة بالكود شغالة عادي.</p>':''}</div>
-<div class="box"><h3>نحطها على الشاشة الرئيسية</h3>
-<ol class="steps"><li><b>Android:</b> افتحوا رابط التطبيق في Chrome، ودوسوا «ثبّت اللعبة كتطبيق» في الصفحة الرئيسية للعبة، أو ⋮ فوق وبعدين «تثبيت التطبيق».</li>
+<div class="box"><h3>من موبايلين في نفس الوقت</h3>
+<ol class="steps"><li>الاتنين يفتحوا اللعبة من رابط التطبيق، والنت شغال.</li>
+<li>واحد يدوس «نلعب سوا من موبايلين»، يختار اسمه، ويعمل غرفة ويبعت رقمها.</li>
+<li>التاني يدوس نفس الزرار، يختار اسمه، ويكتب الرقم.</li>
+<li>أي لعبة يفتحها واحد فيكم هتفتح عند التاني.</li></ol>
+${inClaude?'<p class="note">انتوا فاتحين اللعبة دلوقتي من صفحة Claude، والاتصال المباشر مش متاح هنا.</p>':''}</div>
+<div class="box"><h3>على موبايل واحد</h3><p style="margin:0">كل الألعاب بتشتغل على موبايل واحد بالدور، ومن غير نت كمان بعد ما تتثبّت.</p></div>
+<div class="box"><h3>نثبّتها كتطبيق</h3>
+<ol class="steps"><li><b>Android:</b> افتحوا رابط التطبيق في Chrome، ودوسوا «ثبّت اللعبة كتطبيق» في أول صفحة، أو ⋮ فوق وبعدين «تثبيت التطبيق».</li>
 <li><b>iPhone:</b> افتحوا رابط التطبيق في Safari، ودوسوا زر المشاركة، وبعدين «إضافة إلى الشاشة الرئيسية».</li></ol></div>
 </section>`;
 
@@ -207,17 +292,14 @@ ${inClaude?'<p class="note">انتوا فاتحين اللعبة دلوقتي م
 V.dotsMenu=()=>`${bar('شبكة القلوب')}<section class="wrap">
 <div class="box"><h3>حجم الشبكة</h3><div class="row3">${[[3,'صغيرة'],[4,'متوسطة'],[5,'كبيرة']].map(([v,t])=>`<button class="seg ${S.size===v?'on':''}" data-a="size" data-v="${v}">${t}</button>`).join('')}</div>
 <p class="note">بالدور، كل واحد يرسم خط بين نقطتين. اللي يقفل مربع ياخده ويلعب تاني. اللي يجمع مربعات أكتر يكسب.</p></div>
-<button class="btn pri" data-a="dotsLocal">نلعب على موبايل واحد</button>
-<div class="box"><h3>كل واحد من موبايله</h3>
-${rtcOK?`<p class="note" style="margin:0 0 10px">انت مين؟</p><div class="row">${P.map((n,i)=>`<button class="seg ${Net.me===i?'on':''}" data-a="me" data-v="${i}">أنا ${n}</button>`).join('')}</div>
-<div class="stack" style="margin-top:12px"><button class="btn tea" data-a="host" ${Net.me==null?'disabled':''}>أعمل غرفة وأبعت رقمها</button>
-<input class="in" id="room" inputmode="numeric" maxlength="4" placeholder="رقم الغرفة" aria-label="رقم الغرفة">
-<button class="btn sec" data-a="join" ${Net.me==null?'disabled':''}>أدخل الغرفة</button></div>
-<p class="note">محتاج إنترنت على الموبايلين.</p>`
-:`<p class="note">اللعب المباشر بين موبايلين بيشتغل من نسخة التطبيق، مش من جوّه صفحة Claude. لحد كده، العبوها على موبايل واحد.</p>`}
+<div class="stack">
+${linked()?`<button class="btn tea" data-a="dotsLive">نلعب سوا، كل واحد من موبايله</button>`:''}
+${S.dots&&S.dots.mode==='live'&&!S.dots.over&&linked()?`<button class="btn sec" data-go="dots">رجوع للجولة الحالية</button>`:''}
+<button class="btn ${linked()?'sec':'pri'}" data-a="dotsLocal">نلعب على موبايل واحد</button>
+${linked()?'':'<button class="link" data-go="live">عايزين تلعبوا من موبايلين؟</button>'}
 </div></section>`;
 
-function newGame(n,mode){const st=store.get('mm_next',1);store.set('mm_next',1-st);return{n,mode,lines:{},boxes:{},turn:st,sc:[0,0],over:false,gid:Math.random().toString(36).slice(2,9),last:null}}
+function newGame(n,mode){const st=store.get('mm_next',1);store.set('mm_next',1-st);return{n,mode,lines:{},boxes:{},turn:st,sc:[0,0],over:false,gid:Math.random().toString(36).slice(2,9),ts:Date.now(),v:0,last:null}}
 function move(g,k,p){
  if(!g||g.over||g.lines[k]!=null||g.turn!==p)return false;
  const[t,r,c]=k.split(','),R=+r,C=+c;
@@ -229,12 +311,14 @@ function move(g,k,p){
  }
  if(!got)g.turn=1-p;
  if(g.sc[0]+g.sc[1]===g.n*g.n)g.over=true;
+ g.v=(g.v||0)+1;
  return true;
 }
+function applyDots(g){if(!g||typeof g.n!=='number'||!g.lines)return;g.mode='live';const cur=S.dots&&S.dots.mode==='live'?S.dots:null;if(!newer(cur,g))return;const fresh=!cur||cur.gid!==g.gid;S.dots=g;if(fresh)maybeGo('dots');else if(S.scr==='dots')render()}
 V.dots=()=>{
  const g=S.dots;if(!g)return V.dotsMenu();
- const n=g.n,U=100,M=26,Z=n*U+2*M,on=g.mode==='online';
- const mine=on?Net.me:null,can=!g.over&&(!on||g.turn===mine);
+ const n=g.n,U=100,M=26,Z=n*U+2*M,on=g.mode==='live';
+ const mine=on?L.me:null,can=!g.over&&(!on||g.turn===mine);
  let b='',l='',d='';
  for(let r=0;r<n;r++)for(let c=0;c<n;c++){const o=g.boxes[r+','+c];if(o!=null)b+=`<rect x="${M+c*U+7}" y="${M+r*U+7}" width="${U-14}" height="${U-14}" rx="14" style="fill:${CV[o]}"/><text x="${M+c*U+U/2}" y="${M+r*U+U/2+16}" text-anchor="middle" font-size="46" fill="#fff">${SYM[o]}</text>`}
  const seg=(k,x1,y1,x2,y2)=>{const o=g.lines[k];
@@ -247,84 +331,41 @@ V.dots=()=>{
  if(g.over){const w=g.sc[0]===g.sc[1]?-1:(g.sc[0]>g.sc[1]?0:1);
   if(w>=0&&S.counted!==g.gid){W[w]++;saveW();S.counted=g.gid}
   msg=`<div class="banner"><h3>${w<0?'تعادل!':w===0?'محمد كسب ★':'منار كسبت ♥'}</h3><p style="margin:6px 0 12px">${w<0?'يعني الاتنين كسبوا، وده أحلى.':w===0?'منار، الجولة الجاية ليكي.':'محمد، حاول تاني يا بطل.'}</p>
-  ${!on||Net.role==='host'?'<button class="btn sec" data-a="again">جولة جديدة</button>':'<button class="btn sec" data-a="askAgain">اطلب جولة جديدة</button>'}</div>`}
+  <button class="btn sec" data-a="again">جولة جديدة</button></div>`}
  else msg=`<p class="msg">${on?(g.turn===mine?g2(mine,'دورك يا محمد','دورك يا منار'):`مستنيين ${P[g.turn]}…`):`دور <span class="c${g.turn}">${P[g.turn]}</span>`}</p>`;
- return`${bar('شبكة القلوب',on?'leave':'dotsMenu')}<section class="wrap">
+ return`${bar('شبكة القلوب','dotsMenu')}<section class="wrap">
 <div class="pills">${P.map((nm,i)=>`<div class="pill p${i} ${!g.over&&g.turn===i?'on':''}"><div class="who">${SYM[i]} ${nm}${on&&mine===i?' (انت)':''}</div><div class="n c${i}">${g.sc[i]}</div></div>`).join('')}</div>
 ${msg}<svg class="board" viewBox="0 0 ${Z} ${Z}" dir="ltr" role="img" aria-label="لوحة شبكة القلوب">${b}${l}${d}</svg>
-${on?`<p class="note" style="text-align:center">${Net.alive?'متصلين ♥':'الاتصال اتقطع. ارجعوا واعملوا غرفة جديدة.'}</p>`:''}
+${on?`<p class="note" style="text-align:center">${partnerOn()?`متصلين مع ${other()} ♥`:linked()?`${other()} مش ظاهر دلوقتي. الحركات هتوصله أول ما يرجع.`:'الاتصال مقفول. ادخلوا الغرفة تاني من الصفحة الرئيسية.'}</p>`:''}
 </section>`;
 };
-
-/* ---------- الاتصال المباشر ---------- */
-const Net={peer:null,conn:null,role:null,me:store.get('mm_me',null),code:'',st:'',err:'',alive:false,tm:0};
-const roomId=c=>'mohamed-manar-hearts-'+c;
-function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
-async function getPeer(){
- if(window.__MockPeer)return window.__MockPeer;
- if(window.Peer)return window.Peer;
- for(const u of['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js']){try{await loadScript(u);if(window.Peer)return window.Peer}catch(e){}}
- throw new Error('lib');
-}
-function netClose(){clearTimeout(Net.tm);try{Net.conn&&Net.conn.close()}catch(e){}try{Net.peer&&Net.peer.destroy()}catch(e){}Net.peer=Net.conn=null;Net.alive=false}
-function netFail(m){netClose();Net.st='err';Net.err=m;S.scr='online';render()}
-function send(m){try{Net.conn&&Net.conn.open&&Net.conn.send(m)}catch(e){}}
-function bind(c){
- Net.conn=c;
- c.on('open',()=>{clearTimeout(Net.tm);Net.alive=true;send({t:'hello',me:Net.me})});
- c.on('data',onData);
- c.on('close',()=>{Net.alive=false;if(S.scr==='dots'||S.scr==='online')render()});
- c.on('error',()=>{});
-}
-function onData(m){
- if(!m||typeof m!=='object')return;
- if(m.t==='hello'){
-  if(m.me===Net.me){send({t:'err',m:'انتوا الاتنين اخترتوا نفس الاسم. واحد يختار التاني.'});netFail('انتوا الاتنين اخترتوا نفس الاسم. واحد يختار التاني.');return}
-  if(Net.role==='host'){S.dots=newGame(S.size,'online');send({t:'state',g:S.dots});go('dots')}
-  else{Net.st='wait2';render()}
- }else if(m.t==='state'&&Net.role==='guest'&&m.g&&typeof m.g.n==='number'){S.dots=m.g;S.dots.mode='online';if(S.scr!=='dots')go('dots');else render()}
- else if(m.t==='move'&&Net.role==='host'){if(move(S.dots,String(m.k),1-Net.me)){send({t:'state',g:S.dots});render()}}
- else if(m.t==='again'&&Net.role==='host'){if(S.dots&&S.dots.over){S.dots=newGame(S.dots.n,'online');send({t:'state',g:S.dots});render()}}
- else if(m.t==='err'){netFail(String(m.m||'حصلت مشكلة في الاتصال.'))}
-}
-async function host(){
- netClose();Net.role='host';Net.code=String(1000+Math.floor(Math.random()*9000));Net.st='prep';Net.err='';go('online');
- let Peer;try{Peer=await getPeer()}catch(e){return netFail('ما قدرناش نحمّل أداة الاتصال. اتأكدوا إن النت شغال.')}
- const p=new Peer(roomId(Net.code));Net.peer=p;
- p.on('open',()=>{Net.st='wait';render()});
- p.on('connection',c=>{if(Net.conn&&Net.conn.open){try{c.close()}catch(e){}return}bind(c)});
- p.on('error',e=>{if(e&&e.type==='unavailable-id')return host();if(!Net.alive)netFail('ما قدرناش نفتح الغرفة. جرّبوا تاني.')});
-}
-async function join(code){
- netClose();Net.role='guest';Net.code=code;Net.st='joining';Net.err='';go('online');
- let Peer;try{Peer=await getPeer()}catch(e){return netFail('ما قدرناش نحمّل أداة الاتصال. اتأكدوا إن النت شغال.')}
- const p=new Peer();Net.peer=p;
- p.on('open',()=>bind(p.connect(roomId(code),{reliable:true})));
- p.on('error',e=>{if(!Net.alive)netFail(e&&e.type==='peer-unavailable'?'مفيش غرفة بالرقم ده. اتأكدوا من الرقم وإن الغرفة لسه مفتوحة.':'ما قدرناش نوصل. جرّبوا تاني.')});
- Net.tm=setTimeout(()=>{if(!Net.alive)netFail('الاتصال أخد وقت طويل. جرّبوا تاني، أو العبوا على موبايل واحد.')},20000);
-}
-V.online=()=>{const o=Net.me==null?'':P[1-Net.me];let body;
- if(Net.st==='err')body=`<div class="box"><h3>حصلت مشكلة</h3><p>${esc(Net.err)}</p></div><button class="btn pri" data-go="dotsMenu">رجوع</button>`;
- else if(Net.role==='host')body=Net.st==='prep'?`<p class="msg">بنجهّز الغرفة…</p>`:`<div class="box" style="text-align:center"><p style="margin:0">رقم الغرفة</p><div class="big">${esc(Net.code)}</div><p>ابعت الرقم ده لـ${o}، ${Net.me===0?'وهي تكتبه عندها':'وهو يكتبه عنده'}.</p><p class="note">مستنيين ${o}…</p></div><button class="btn sec" data-a="copyRoom">انسخ الرقم</button>`;
- else body=`<p class="msg">${Net.st==='wait2'?'اتصلنا! اللعبة بتبدأ…':'بنوصل للغرفة '+esc(Net.code)+'…'}</p>`;
- return`${bar('لعب مباشر','leave')}<section class="wrap">${body}</section>`};
 
 /* ---------- مين يعرف التاني أكتر ---------- */
 V.quizMenu=()=>`${bar('مين يعرف التاني أكتر؟')}<section class="wrap">
 <div class="box"><h3>اختاروا الجولة</h3><div class="row3">${[1,2,3].map(v=>`<button class="seg ${S.qround===v?'on':''}" data-a="qround" data-v="${v}">الجولة ${v}</button>`).join('')}</div>
 <p class="note">كل واحد يجاوب 8 أسئلة عن نفسه، وبعدين يخمّن إجابات التاني. اللي يخمّن صح أكتر يكسب.</p></div>
-<button class="btn pri" data-a="quizLocal">نلعب على موبايل واحد</button>
-<div class="box"><h3>كل واحد من موبايله</h3><p class="note" style="margin:0 0 10px">اختاروا نفس رقم الجولة، وفي الآخر كل واحد يبعت الكود بتاعه للتاني.</p>
-<div class="row">${P.map((n,i)=>`<button class="btn ${i?'pri':'tea'}" data-a="quizRemote" data-v="${i}">أنا ${n}</button>`).join('')}</div></div>
+<div class="stack">
+${linked()?`<button class="btn tea" data-a="quizLive">نلعب سوا دلوقتي، كل واحد من موبايله</button>`:''}
+<button class="btn ${linked()?'sec':'pri'}" data-a="quizLocal">نلعب على موبايل واحد</button></div>
+${linked()?'':`<div class="box"><h3>كل واحد من موبايله بكود</h3><p class="note" style="margin:0 0 10px">لو مش في نفس الوقت: اختاروا نفس الجولة، وكل واحد يبعت الكود بتاعه للتاني على واتساب.</p>
+<div class="row">${P.map((n,i)=>`<button class="btn sec" data-a="quizRemote" data-v="${i}">أنا ${n}</button>`).join('')}</div></div>`}
 </section>`;
 function quizCur(q){return q.order[q.i]}
+function applyQuiz(m){const r=+m.r;if(!(r>=1&&r<=3)||L.me==null)return;const cur=S.quiz&&S.quiz.mode==='live'?S.quiz:null;
+ if(cur&&cur.gid===m.gid)return;if(cur&&(cur.ts||0)>(m.ts||0))return;
+ S.quiz={r,mode:'live',order:[L.me],i:0,step:'self',q:0,A:[[],[]],G:[[],[]],got:[0,0],gid:String(m.gid),ts:m.ts||Date.now()};S.qround=r;
+ if(busy()&&S.scr==='quiz')render();else go('quiz')}
+function validAns(a){return Array.isArray(a)&&a.length===8&&a.every(x=>x>=0&&x<=3&&x===(x|0))}
+function applyQans(m){const q=S.quiz;if(!q||q.mode!=='live'||q.gid!==m.gid)return;const p=1-L.me;if(!validAns(m.A)||!validAns(m.G))return;
+ q.A[p]=m.A;q.G[p]=m.G;q.got[p]=1;if(q.got[L.me]&&q.step==='waitp')q.step='result';if(S.scr==='quiz'&&!busy())render()}
 V.quiz=()=>{const q=S.quiz;if(!q)return V.quizMenu();const set=QS[q.r-1];let body='';
  if(q.step==='hand'){const p=quizCur(q),o=1-p;
   body=`<div class="box" style="text-align:center"><h3 class="c${p}" style="font-size:36px">دور ${P[p]}</h3><p>${o===1?'منار، بصّي بعيد شوية. ممنوع الغش!':'محمد، بُص بعيد شوية. ممنوع الغش!'}</p></div><button class="btn ${p?'pri':'tea'}" data-a="qgo">أنا ${P[p]}، يلا بينا</button>`}
- else if(q.step==='self'||q.step==='guess'){const p=quizCur(q),o=1-p,[t,opts]=set[q.q];
-  body=`<p class="msg c${p}" style="margin:0">${P[p]}</p><h2 style="text-align:center;font-size:24px">${q.step==='self'?g2(p,'جاوب عن نفسك','جاوبي عن نفسك'):g2(p,'خمّن إجابة منار','خمّني إجابة محمد')}</h2>
+ else if(q.step==='self'||q.step==='guess'){const p=quizCur(q),[t,opts]=set[q.q];
+  body=`<p class="msg c${p}" style="margin:0">${P[p]}${q.mode==='live'?` · الجولة ${q.r}${q.got[1-p]?` · ${P[1-p]} خلص${p===0?'ت':''}`:''}`:''}</p><h2 style="text-align:center;font-size:24px">${q.step==='self'?g2(p,'جاوب عن نفسك','جاوبي عن نفسك'):g2(p,'خمّن إجابة منار','خمّني إجابة محمد')}</h2>
   <div class="prog"><i style="width:${((q.step==='guess'?8:0)+q.q)/16*100}%"></i></div><p class="note" style="text-align:center;margin:0">سؤال ${q.q+1} من 8</p>
   <div class="topic">${esc(t)}</div>${opts.map((x,i)=>`<button class="opt" data-a="qans" data-v="${i}">${esc(x)}</button>`).join('')}`}
+ else if(q.step==='waitp'){const o=1-L.me;body=`<div class="box" style="text-align:center"><h3>خلصت! ♥</h3><p>مستنيين ${P[o]} ${o===1?'تخلص':'يخلص'}، والنتيجة هتظهر عندكم الاتنين في نفس اللحظة.</p><p class="note">${partnerOn()?`${P[o]} متصل${o===1?'ة':''} دلوقتي.`:`${P[o]} مش ظاهر دلوقتي.`}</p></div>`}
  else if(q.step==='code'){const p=q.order[0],o=1-p,code=quizCode(q,p);
   body=`<div class="box"><h3>خلصت! ده الكود بتاعك</h3><div class="code" id="mycode">${code}</div>
   <div class="row" style="margin-top:10px"><button class="btn sec" data-a="copyCode">انسخ الكود</button><a class="btn tea" href="https://wa.me/?text=${encodeURIComponent('كود لعبة محمد ومنار (الجولة '+q.r+'): '+code)}" target="_blank" rel="noopener">ابعته على واتساب</a></div></div>
@@ -332,7 +373,7 @@ V.quiz=()=>{const q=S.quiz;if(!q)return V.quizMenu();const set=QS[q.r-1];let bod
  else if(q.step==='result')body=quizResult(q);
  return`${bar('مين يعرف التاني أكتر؟','quizMenu')}<section class="wrap">${body}</section>`};
 function quizCode(q,p){const d=[q.r,p,...q.A[p],...q.G[p]];const ck=d.reduce((a,b)=>a+b,0)%10;return`${q.r}${p}-${q.A[p].join('')}-${q.G[p].join('')}-${ck}`}
-function parseCode(s){s=String(s).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/\D/g,'');
+function parseCode(s){s=digits(s);
  if(s.length!==19)return{e:'الكود لازم يكون 19 رقم. انسخوه تاني بالكامل.'};
  const d=[...s].map(Number);if(d.slice(0,18).reduce((a,b)=>a+b,0)%10!==d[18])return{e:'في رقم غلط في الكود. انسخوه تاني.'};
  if(d[1]>1||d.slice(2,18).some(x=>x>3))return{e:'الكود ده مش من اللعبة دي.'};
@@ -350,52 +391,67 @@ function quizResult(q){const set=QS[q.r-1];
  <div class="row"><button class="btn pri" data-go="quizMenu">جولة تانية</button><button class="btn sec" data-go="home">الرئيسية</button></div>`}
 
 /* ---------- العجلة ---------- */
-const SEGN=CATS.length,SA=360/SEGN;
+const SEGN=CATS.length,SA=360/SEGN,WH={until:0,tm:0};
 function wheelSvg(){const R=148,cx=150,cy=150;let s='';
  CATS.forEach((c,i)=>{const a0=i*SA*Math.PI/180,a1=(i+1)*SA*Math.PI/180,mid=(i+.5)*SA;
   s+=`<path d="M${cx},${cy} L${cx+R*Math.sin(a0)},${cy-R*Math.cos(a0)} A${R},${R} 0 0 1 ${cx+R*Math.sin(a1)},${cy-R*Math.cos(a1)}Z" fill="${c.c}" stroke="#fff" stroke-width="3"/>
   <text transform="rotate(${mid} ${cx} ${cy})" x="${cx}" y="${cy-R*.66}" text-anchor="middle" fill="#fff" font-family="Lalezar,Tajawal,sans-serif" font-size="22">${c.n}</text>`});
  return`<svg viewBox="0 0 300 300" aria-hidden="true">${s}<circle cx="150" cy="150" r="22" fill="#fff"/><path d="${heartPath(150,148,.55)}" fill="#e2304b"/></svg>`}
-V.wheel=()=>{const w=S.wheel||(S.wheel={t:store.get('mm_next',1),h:[0,0],rot:0,card:null,spin:false});const p=w.t;
+function wheelState(){let w=S.wheel;
+ if(linked()){if(!w||!w.live){w=S.wheel={live:true,t:store.get('mm_next',1),h:[0,0],rot:0,card:null,v:0,ts:Date.now(),gid:Math.random().toString(36).slice(2,9)};lsend({t:'wheel',w})}}
+ else if(!w)w=S.wheel={live:false,t:store.get('mm_next',1),h:[0,0],rot:0,card:null,v:0,ts:Date.now(),gid:'local'};
+ else if(w.live)w.live=false;
+ return w}
+V.wheel=()=>{const w=wheelState(),p=w.t,on=w.live,spinning=Date.now()<WH.until,mineTurn=!on||p===L.me;
+ const showCard=w.card&&!spinning;
  return`${bar('عجلة الكلام الحلو')}<section class="wrap">
-<div class="pills">${P.map((nm,i)=>`<div class="pill p${i} ${w.t===i?'on':''}"><div class="who">${nm}</div><div class="n c${i}">${w.h[i]} ♥</div></div>`).join('')}</div>
+<div class="pills">${P.map((nm,i)=>`<div class="pill p${i} ${w.t===i?'on':''}"><div class="who">${nm}${on&&L.me===i?' (انت)':''}</div><div class="n c${i}">${w.h[i]} ♥</div></div>`).join('')}</div>
 <div class="whw"><svg class="ptr" viewBox="0 0 34 40" aria-hidden="true"><path d="M2 2 H32 L17 38Z" fill="var(--ink)" stroke="#fff" stroke-width="3"/></svg><div class="wh" id="wh" style="transform:rotate(${w.rot}deg)">${wheelSvg()}</div></div>
-${w.card?`<div class="card"><span class="cat">${esc(w.card.n)}</span><p>${esc(w.card.x)}</p>${w.card.luck?`<button class="btn pri" data-a="wnext">حلو! الدور على ${P[1-p]}</button>`:`<p class="note" style="margin-top:-6px">${P[p]}، دي ليك${p?'ي':''}</p><div class="row"><button class="btn pri" data-a="wdone">اتعملت ♥</button><button class="btn sec" data-a="wnext">نعدّيها</button></div>`}</div>`
-:`<div style="margin-top:16px"><button class="btn ${p?'pri':'tea'}" data-a="spin" ${w.spin?'disabled':''}>${g2(p,'لِفّ يا محمد','لِفّي يا منار')}</button></div>`}
+${showCard?`<div class="card"><span class="cat">${esc(w.card.n)}</span><p>${esc(w.card.x)}</p>${w.card.luck?`<button class="btn pri" data-a="wnext">حلو! الدور على ${P[1-p]}</button>`:`<p class="note" style="margin-top:-6px">${P[p]}، دي ليك${p?'ي':''}</p><div class="row"><button class="btn pri" data-a="wdone">اتعملت ♥</button><button class="btn sec" data-a="wnext">نعدّيها</button></div>`}</div>`
+:`<div style="margin-top:16px">${mineTurn?`<button class="btn ${p?'pri':'tea'}" data-a="spin" ${spinning?'disabled':''}>${spinning?'بتلف…':g2(p,'لِفّ يا محمد','لِفّي يا منار')}</button>`:`<p class="msg">${spinning?`${P[p]} لفّ${p?'ت':''} العجلة…`:`مستنيين ${P[p]} ${p?'تلف':'يلف'} العجلة…`}</p>`}</div>`}
+${on?`<p class="note" style="text-align:center">${partnerOn()?`متصلين مع ${other()} ♥`:`${other()} مش ظاهر دلوقتي.`}</p>`:''}
 </section>`};
-function spin(){const w=S.wheel;if(!w||w.spin||w.card)return;w.spin=true;
+function animateTo(rot){const el=document.getElementById('wh');if(el)el.style.transform=`rotate(${rot}deg)`;WH.until=Date.now()+(reduce?150:3300);clearTimeout(WH.tm);WH.tm=setTimeout(()=>{WH.until=0;if(S.scr==='wheel')render()},reduce?160:3320)}
+function spin(){const w=S.wheel;if(!w||w.card||Date.now()<WH.until)return;if(w.live&&w.t!==L.me)return;
  const i=Math.floor(Math.random()*SEGN),target=(360-(i+.5)*SA)%360,cur=((w.rot%360)+360)%360;
  w.rot+=360*5+((target-cur+360)%360);
- const el=document.getElementById('wh');if(el)el.style.transform=`rotate(${w.rot}deg)`;
- const btn=app.querySelector('[data-a=spin]');if(btn)btn.disabled=true;
- setTimeout(()=>{const c=CATS[i],p=w.t,o=1-p;let x=c.k[Math.floor(Math.random()*c.k.length)];
-  if(w.lastX===x&&c.k.length>1)x=c.k[(c.k.indexOf(x)+1)%c.k.length];w.lastX=x;
-  w.card={n:c.n,x:x.replace(/\{p\}/g,P[p]).replace(/\{o\}/g,P[o]),luck:c.n==='حظ'};
-  if(w.card.luck)w.h[p]+=2;w.spin=false;render()},reduce?150:3300)}
+ const c=CATS[i],p=w.t,o=1-p;let x=c.k[Math.floor(Math.random()*c.k.length)];
+ if(w.lastX===x&&c.k.length>1)x=c.k[(c.k.indexOf(x)+1)%c.k.length];w.lastX=x;
+ w.card={n:c.n,x:x.replace(/\{p\}/g,P[p]).replace(/\{o\}/g,P[o]),luck:c.n==='حظ'};if(w.card.luck)w.h[p]+=2;w.v++;
+ if(w.live)lsend({t:'wheel',w});
+ animateTo(w.rot);const b=app.querySelector('[data-a=spin]');if(b){b.disabled=true;b.textContent='بتلف…'}}
+function applyWheel(w){if(!w||!Array.isArray(w.h)||typeof w.rot!=='number')return;w.live=true;const cur=S.wheel&&S.wheel.live?S.wheel:null;if(!newer(cur,w))return;
+ const spun=cur&&cur.gid===w.gid&&cur.rot!==w.rot&&w.card;S.wheel=w;
+ if(S.scr==='wheel'){if(spun)animateTo(w.rot);else render()}
+ else if(!cur||cur.gid!==w.gid||spun)maybeGo('wheel')}
+function wfinish(done){const w=S.wheel;if(!w||!w.card)return;if(done)w.h[w.t]++;w.card=null;w.t=1-w.t;w.v++;if(w.live)lsend({t:'wheel',w});render()}
 
 /* ---------- الأحداث ---------- */
 const A={
  size:el=>{S.size=+el.dataset.v;render()},
  dotsLocal:()=>{S.dots=newGame(S.size,'local');go('dots')},
- again:()=>{const g=S.dots;S.dots=newGame(g.n,g.mode);if(g.mode==='online')send({t:'state',g:S.dots});render()},
- askAgain:el=>{send({t:'again'});el.disabled=true;el.textContent='اتبعت الطلب…'},
- me:el=>{Net.me=+el.dataset.v;store.set('mm_me',Net.me);render()},
- host:()=>{if(Net.me!=null)host()},
- join:()=>{const v=(document.getElementById('room').value||'').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\D/g,'');if(Net.me==null)return;if(v.length!==4){const r=document.getElementById('room');r.value='';r.placeholder='اكتب الـ4 أرقام';r.focus();return}join(v)},
- leave:()=>{netClose();if(S.dots&&S.dots.mode==='online')S.dots=null;go('dotsMenu')},
- copyRoom:el=>copy(Net.code,el),
+ dotsLive:()=>{S.dots=newGame(S.size,'live');lsend({t:'dots',g:S.dots});go('dots')},
+ again:()=>{const g=S.dots;S.dots=newGame(g.n,g.mode);if(g.mode==='live')lsend({t:'dots',g:S.dots});render()},
+ me:el=>{L.me=+el.dataset.v;store.set('mm_me',L.me);render()},
+ host:()=>{if(L.me==null)return;liveStart(String(100000+Math.floor(Math.random()*900000)));go('live')},
+ join:()=>{if(L.me==null)return;const v=digits(document.getElementById('room').value);if(v.length!==6){document.getElementById('rerr').textContent='رقم الغرفة 6 أرقام.';return}liveStart(v);go('live')},
+ liveOff:()=>{liveStop();go('home')},
+ copyRoom:el=>copy(L.code,el),
  line:el=>{const g=S.dots,k=el.dataset.line;if(!g)return;
-  if(g.mode==='local'){if(move(g,k,g.turn))render();return}
-  if(g.turn!==Net.me||!Net.alive)return;
-  if(Net.role==='host'){if(move(g,k,Net.me)){send({t:'state',g});render()}}
-  else{send({t:'move',k});el.remove()}},
+  if(g.mode!=='live'){if(move(g,k,g.turn))render();return}
+  if(g.turn!==L.me)return;
+  if(move(g,k,L.me)){lsend({t:'dots',g});render()}},
  qround:el=>{S.qround=+el.dataset.v;render()},
  quizLocal:()=>{S.quiz={r:S.qround,mode:'local',order:[0,1],i:0,step:'hand',q:0,A:[[],[]],G:[[],[]]};go('quiz')},
+ quizLive:()=>{if(L.me==null)return;const gid=Math.random().toString(36).slice(2,9),ts=Date.now();S.quiz={r:S.qround,mode:'live',order:[L.me],i:0,step:'self',q:0,A:[[],[]],G:[[],[]],got:[0,0],gid,ts};lsend({t:'quiz',r:S.qround,gid,ts});go('quiz')},
  quizRemote:el=>{const p=+el.dataset.v;S.quiz={r:S.qround,mode:'remote',order:[p],i:0,step:'self',q:0,A:[[],[]],G:[[],[]]};go('quiz')},
  qgo:()=>{S.quiz.step='self';S.quiz.q=0;go('quiz')},
  qans:el=>{const q=S.quiz,p=quizCur(q),v=+el.dataset.v;
   if(q.step==='self'){q.A[p][q.q]=v;if(++q.q===8){q.step='guess';q.q=0}}
-  else{q.G[p][q.q]=v;if(++q.q===8){q.q=0;if(q.mode==='remote')q.step='code';else if(q.i===0){q.i=1;q.step='hand'}else q.step='result'}}
+  else if(q.step==='guess'){q.G[p][q.q]=v;if(++q.q===8){q.q=0;
+   if(q.mode==='remote')q.step='code';
+   else if(q.mode==='live'){q.got[p]=1;L.lastQ={t:'qans',gid:q.gid,A:q.A[p],G:q.G[p]};lsend(Object.assign({},L.lastQ));q.step=q.got[1-p]?'result':'waitp'}
+   else if(q.i===0){q.i=1;q.step='hand'}else q.step='result'}}
   render();try{window.scrollTo(0,0)}catch(e){}},
  copyCode:el=>copy(document.getElementById('mycode').textContent,el),
  qcheck:()=>{const q=S.quiz,me=q.order[0],r=parseCode(document.getElementById('qcode').value),er=document.getElementById('qerr');
@@ -404,22 +460,27 @@ const A={
   if(r.r!==q.r){er.textContent=`${P[r.p]} ${r.p?'لعبت':'لعب'} الجولة ${r.r}، وانت لعبت الجولة ${q.r}. العبوا نفس الجولة.`;return}
   q.A[r.p]=r.A;q.G[r.p]=r.G;q.step='result';go('quiz')},
  spin,
- install:async()=>{if(!DP)return;try{DP.prompt();await DP.userChoice}catch(e){}DP=null;render()},
- wdone:()=>{const w=S.wheel;w.h[w.t]++;w.card=null;w.t=1-w.t;render()},
- wnext:()=>{const w=S.wheel;w.card=null;w.t=1-w.t;render()}
+ wdone:()=>wfinish(true),
+ wnext:()=>wfinish(false),
+ install:async()=>{if(!DP)return;try{DP.prompt();await DP.userChoice}catch(e){}DP=null;render()}
 };
 function copy(t,el){const done=()=>{const o=el.textContent;el.textContent='اتنسخ ✓';setTimeout(()=>el.textContent=o,1600)};
- try{navigator.clipboard.writeText(t).then(done,()=>{el.textContent='علّم على الكود وانسخه'})}catch(e){el.textContent='علّم على الكود وانسخه'}}
+ try{navigator.clipboard.writeText(t).then(done,()=>{el.textContent='علّم على الرقم وانسخه'})}catch(e){el.textContent='علّم على الرقم وانسخه'}}
 app.addEventListener('click',e=>{
  const t=e.target.closest('[data-go],[data-a],[data-line]');if(!t||t.disabled)return;
  if(t.dataset.line!=null)return A.line(t);
- if(t.dataset.go){if(S.scr==='dots'&&S.dots&&S.dots.mode==='online'){netClose();S.dots=null}go(t.dataset.go);return}
+ if(t.dataset.go){go(t.dataset.go);return}
  const f=A[t.dataset.a];if(f)f(t);
 });
-function snap(){const c=JSON.parse(JSON.stringify(S));if(c.dots&&c.dots.mode==='online'){c.dots=null;if(c.scr==='dots')c.scr='dotsMenu'}if(c.scr==='online')c.scr='dotsMenu';if(c.wheel){c.wheel.spin=false}return c}
-function start(d){S=Object.assign(fresh(),d&&d.S||store.get('mm_state',{}));if(S.scr==='online'||(S.dots&&S.dots.mode==='online')){S.dots=null;if(S.scr!=='home')S.scr='dotsMenu'}if(S.wheel)S.wheel.spin=false;render()}
-addEventListener('pagehide',()=>{try{store.set('mm_state',snap())}catch(e){}});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')try{store.set('mm_state',snap())}catch(e){}});
+function snap(){const c=JSON.parse(JSON.stringify(S));if(c.scr==='live')c.scr='home';return c}
+function start(d){S=Object.assign(fresh(),d&&d.S||store.get('mm_state',{}));
+ const room=store.get('mm_room',null);
+ if(liveOK&&room&&room.code&&room.me===L.me&&L.me!=null&&Date.now()-room.at<12*3600e3){liveStart(String(room.code))}
+ else{if(S.dots&&S.dots.mode==='live')S.dots.mode='local';if(S.wheel)S.wheel.live=false;if(S.quiz&&S.quiz.mode==='live')S.quiz=null;if(S.scr==='quiz'&&!S.quiz)S.scr='quizMenu'}
+ render()}
+const saveState=()=>{try{store.set('mm_state',snap());const r=store.get('mm_room',null);if(r&&L.st!=='off'&&L.st!=='err'){r.at=Date.now();store.set('mm_room',r)}}catch(e){}};
+addEventListener('pagehide',saveState);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveState()});
 const h=window.claude&&window.claude.hot;
 if(h&&h.snapshot)h.snapshot(()=>({S:snap()}));
 if(h&&h.ready)h.ready(start);else start(h&&h.data||{});
