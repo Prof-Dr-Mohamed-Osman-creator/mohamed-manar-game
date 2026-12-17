@@ -115,7 +115,8 @@ const app=document.getElementById('app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const inClaude=!!window.claude||/claude/i.test(location.hostname);
-const liveOK=inClaude?!!(window.claude&&typeof window.claude.use==='function'):typeof WebSocket==='function';
+const hasRoom=inClaude&&!!(window.claude&&typeof window.claude.use==='function'),hasWS=typeof WebSocket==='function',liveOK=hasRoom||hasWS;
+const PAIR='p2cba227ed461aaa3';
 let roomPr=null;const getRoom=()=>roomPr||(roomPr=Promise.race([Promise.resolve().then(()=>window.claude.use('room')).catch(()=>null),new Promise(r=>setTimeout(()=>r(null),30000))]).then(R=>{if(!R)roomPr=null;return R}));
 const RM={r:null,ring:{},off:[],alive:false};
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -194,15 +195,15 @@ const gcard=(go,t,d,ico)=>`<button class="gc" data-go="${go}">${ico}<span><h3>${
 /* ---------- الاتصال المباشر (عبر سيرفرين رسائل مجانيين، بالتوازي) ---------- */
 const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
 const LIBS=['https://cdn.jsdelivr.net/npm/mqtt@5.16.1/dist/mqtt.min.js','https://unpkg.com/mqtt@5.16.1/dist/mqtt.min.js'];
-const L={me:store.get('mm_me',null),code:'',st:'off',err:'',seen:0,clients:[],ids:[],did:Math.random().toString(36).slice(2,10),n:0,hb:0,lastQ:null,was:false,sync:false};
+const L={mqOk:false,hb2:0,me:store.get('mm_me',null),code:'',st:'off',err:'',seen:0,clients:[],ids:[],did:Math.random().toString(36).slice(2,10),n:0,hb:0,lastQ:null,was:false,sync:false};
 const topic=()=>'mohamed-manar-game/v1/room-'+L.code;
 const linked=()=>L.st==='wait'||L.st==='ok';
 const partnerOn=()=>L.st==='ok'&&Date.now()-L.seen<20000;
 const other=()=>L.me==null?'':P[1-L.me];
-function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;setTimeout(no,9000);document.head.appendChild(s)})}
 async function getMqtt(){if(window.__MockMqtt)return window.__MockMqtt;if(window.mqtt)return window.mqtt;for(const u of LIBS){try{await loadScript(u);if(window.mqtt)return window.mqtt}catch(e){}}throw new Error('lib')}
 function rerender(){if(['home','live','dots','dotsMenu','quizMenu','quiz','wheel','ludo','ludoMenu','xo','xoMenu','tod','dice'].includes(S.scr)&&!(S.scr==='wheel'&&Date.now()<WH.until))render()}
-function lsend(m){m.id=L.did+'-'+(++L.n);m.q=L.n;m.from=L.did;if(m.me==null)m.me=L.me;if(inClaude)return rsend(m);const s=JSON.stringify(m);
+function lsend(m){m.id=L.did+'-'+(++L.n);m.q=L.n;m.from=L.did;if(m.me==null)m.me=L.me;rsend(m);if(!L.clients.length||m.t==='ping'&&!L.mqOk)return;const s=JSON.stringify(m);
  for(const c of L.clients){try{if(c.connected)c.publish(topic(),s,{qos:1})}catch(e){}}}
 function rsend(m){if(!RM.r||!RM.alive||m.t==='ping')return;const key=m.t==='st'?'st_'+m.k:m.t;RM.ring[key]=m;
  const pack=()=>JSON.stringify(RM.ring).replace(/[\u0080-\uffff]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));let j=pack();
@@ -211,34 +212,39 @@ function rsend(m){if(!RM.r||!RM.alive||m.t==='ping')return;const key=m.t==='st'?
  RM.r.presence({mm}).catch(()=>{})}
 function roomRead(p){const mm=p&&p.presence&&p.presence.mm;if(!mm||typeof mm!=='object'||mm.c!==L.code||!isInt(mm.n,1,5))return null;let j='';for(let i=0;i<mm.n;i++){if(typeof mm['d'+i]!=='string')return null;j+=mm['d'+i]}try{const r=JSON.parse(j);return r&&typeof r==='object'?{me:mm.me,msgs:r}:null}catch(e){return null}}
 async function roomStart(code){
- const R=await getRoom();if(L.code!==code||L.st==='off'||L.st==='err')return;
- if(!R)return liveFail('صفحة Claude ما قدرتش توصّلكم ببعض. الاتنين لازم يكونوا عاملين تسجيل دخول في Claude، ومحمد يضيف منار للصفحة من زرار Share فوق. ولحد ما ده يشتغل، العبوا بالأكواد على واتساب.');
+ const R=await getRoom();if(L.code!==code||L.st==='off'||L.st==='err')return true;
+ if(!R)return false;
  RM.r=R;RM.ring={};RM.alive=true;
  const scan=(peers,joined)=>{let has=false;for(const p of peers){if(p.sameTab||p.kind!=='viewer')continue;const d=roomRead(p);if(!d)continue;if(d.me===1-L.me)has=true;
    const j=!!(joined&&joined.includes(p));for(const k of Object.keys(d.msgs).slice(0,20))onMsg(d.msgs[k],j)}
-  if(has)L.seen=Date.now();else if(L.st==='ok'){L.st='wait';L.seen=0;L.was=false;rerender()}};
- RM.off=[R.onPeers(ch=>{if(RM.alive)scan(ch.peers,ch.joined)},e=>{if(RM.alive&&L.code===code)liveFail(e&&(e.code==='not_granted'||e.code==='revoked')?'صفحة Claude مش سامحة للموبايل ده يتصل. الاتنين لازم يكونوا عاملين تسجيل دخول في Claude، ومحمد يضيف منار للصفحة من زرار Share فوق. ولحد ما ده يشتغل، العبوا بالأكواد على واتساب.':'الاتصال جوه صفحة Claude وقف. جرّبوا تاني بعدين، أو العبوا بالأكواد على واتساب.')})];
+  if(has)L.seen=Date.now();else if(L.st==='ok'&&!L.mqOk){L.st='wait';L.seen=0;L.was=false;rerender()}};
+ RM.off=[R.onPeers(ch=>{if(RM.alive)scan(ch.peers,ch.joined)},e=>{if(!RM.alive||L.code!==code)return;RM.alive=false;clearInterval(L.hb2);if(L.mqOk)return;if(L.fail)L.fail()})];
  if(L.st==='connecting')L.st='wait';lsend({t:'hello',ack:false});rerender();
- clearInterval(L.hb);L.hb=setInterval(()=>{if(!RM.alive)return;scan(R.peers(),null);const on=partnerOn();if(on!==L.was){L.was=on;rerender()}},4000);
-}
+ clearInterval(L.hb2);L.hb2=setInterval(()=>{if(!RM.alive)return;scan(R.peers(),null);const on=partnerOn();if(on!==L.was){L.was=on;rerender()}},4000);
+ return true}
 function liveStop(){if(RM.alive){RM.alive=false;RM.off.forEach(f=>{try{f()}catch(e){}});RM.off=[];try{RM.r.presence({mm:null}).catch(()=>{})}catch(e){}RM.ring={}}
  if(L.clients.length){try{lsend({t:'bye'})}catch(e){}const cs=L.clients;setTimeout(()=>cs.forEach(c=>{try{c.end(true)}catch(e){}}),300)}
- L.clients=[];clearInterval(L.hb);L.st='off';L.seen=0;store.set('mm_room',null);
+ L.clients=[];clearInterval(L.hb);clearInterval(L.hb2);L.mqOk=false;L.fail=null;L.st='off';L.seen=0;store.set('mm_room',null);
  if(S.dots&&S.dots.mode==='live')S.dots.mode='local';if(S.wheel)S.wheel.live=false;for(const k in GS)if(S[k]&&S[k].mode==='live')S[k].mode='local'}
 function liveFail(m){liveStop();L.st='err';L.err=m;if(S.scr!=='live')go('live');else render()}
 async function liveStart(code){
  liveStop();L.code=code;L.st='connecting';L.err='';L.seen=0;L.was=false;store.set('mm_room',{code,me:L.me,at:Date.now()});rerender();
- if(inClaude)return roomStart(code);
- let M;try{M=await getMqtt()}catch(e){return liveFail('ما قدرناش نحمّل أداة الاتصال. اتأكدوا إن النت شغال وجرّبوا تاني.')}
- if(L.code!==code)return;
+ const useRoom=hasRoom&&(code===PAIR||code==='claude'),useMq=hasWS;let fails=0;const need=(useRoom?1:0)+(useMq?1:0);
+ L.fail=()=>{fails++;if(fails>=need&&L.code===code&&!RM.alive&&!L.mqOk&&L.st!=='off'&&L.st!=='err')liveFail(inClaude?'ما قدرناش نوصّل الموبايلين ببعض من صفحة Claude. أسهل حل إنكم تفتحوا اللعبة من رابط التطبيق بعد تفعيل GitHub Pages، أو محمد يضيف منار للصفحة من زرار Share فوق والاتنين عاملين تسجيل دخول. ولحد ده، العبوا بالأكواد على واتساب.':'ما قدرناش نوصل لسيرفر الاتصال. اتأكدوا إن النت شغال وجرّبوا تاني.')};
+ const f=L.fail;
+ if(useRoom)roomStart(code).then(ok=>{if(!ok&&L.fail===f)f()},()=>{if(L.fail===f)f()});
+ if(!useMq)return;
+ let M;try{M=await getMqtt()}catch(e){if(L.fail===f)f();return}
+ if(L.code!==code||L.fail!==f)return;
  let any=false;
  L.clients=BROKERS.map(u=>{let c;try{c=M.connect(u,{clientId:'mm_'+L.did+'_'+Math.random().toString(36).slice(2,7),clean:true,reconnectPeriod:3000,connectTimeout:12000,keepalive:30})}catch(e){return null}
-  c.on('connect',()=>{any=true;try{c.subscribe(topic(),{qos:1})}catch(e){}if(L.st==='connecting')L.st='wait';lsend({t:'hello',ack:false});rerender()});
+  c.on('connect',()=>{any=true;L.mqOk=true;try{c.subscribe(topic(),{qos:1})}catch(e){}if(L.st==='connecting')L.st='wait';lsend({t:'hello',ack:false});rerender()});
   c.on('message',(t,b)=>{let m;try{m=JSON.parse(typeof b==='string'?b:(b&&ArrayBuffer.isView(b)?new TextDecoder().decode(b):String(b)))}catch(e){return}onMsg(m)});
   c.on('error',()=>{});
   return c}).filter(Boolean);
- clearInterval(L.hb);L.hb=setInterval(()=>{lsend({t:'ping'});const on=partnerOn();if(on!==L.was){L.was=on;rerender()}},5000);
- setTimeout(()=>{if(!any&&L.code===code&&L.st==='connecting')liveFail('ما قدرناش نوصل لسيرفر الاتصال. اتأكدوا إن النت شغال وجرّبوا تاني.')},16000);
+ if(!L.clients.length){f();return}
+ clearInterval(L.hb);L.hb=setInterval(()=>{if(L.mqOk)lsend({t:'ping'});const on=partnerOn();if(on!==L.was){L.was=on;rerender()}},5000);
+ setTimeout(()=>{if(!any&&L.code===code&&L.fail===f)f()},16000);
 }
 function onMsg(m,force){
  if(!m||typeof m!=='object'||m.from===L.did)return;
@@ -272,10 +278,10 @@ const newer=(cur,x)=>!cur||cur.gid!==x.gid?(x.ts||0)>=((cur&&cur.ts)||0):(x.v||0
 /* ---------- الشاشات ---------- */
 const V={};
 function liveBox(){
- if(!liveOK)return`<div class="box live"><p class="note" style="margin:0">علشان تلعبوا من موبايلين في نفس الوقت، افتحوا اللعبة من رابط التطبيق مش من صفحة Claude.</p></div>`;
- if(L.st==='ok')return`<div class="box live"><span class="dotl ${partnerOn()?'':'off'}"></span><div style="flex:1"><b>${partnerOn()?`متصلين: ${P[L.me]} ♥ ${other()}`:`${other()} مش فاتح${L.me===0?'ة':''} اللعبة دلوقتي`}</b><div class="note" style="margin:0">${inClaude?'جوه صفحة Claude':`الغرفة ${esc(L.code)}`}${partnerOn()?'. اختاروا أي لعبة وهتفتح عندكم الاتنين.':'. أول ما يرجع هيتوصل لوحده.'}</div></div><button class="seg" data-a="liveOff">خروج</button></div>`;
- if(L.st==='wait'||L.st==='connecting')return`<div class="box live"><span class="dotl off"></span><div style="flex:1"><b>${L.st==='connecting'?'بنتصل…':inClaude?'جاهزين جوه صفحة Claude':`الغرفة ${esc(L.code)}`}</b><div class="note" style="margin:0">مستنيين ${other()} ${inClaude?(L.me===0?'تفتح نفس الصفحة وتدوس «نلعب سوا من موبايلين»':'يفتح نفس الصفحة ويدوس «نلعب سوا من موبايلين»'):(L.me===0?'تدخل الغرفة':'يدخل الغرفة')}…</div></div><button class="seg" data-go="live">عرض</button></div>`;
- return`<button class="btn tea" data-go="live" style="margin-top:14px">نلعب سوا من موبايلين</button>`;
+ if(!liveOK)return`<div class="box live"><p class="note" style="margin:0">المتصفح ده مش بيدعم اللعب من موبايلين في نفس الوقت. العبوا بالأكواد على واتساب.</p></div>`;
+ if(L.st==='ok')return`<div class="box live"><span class="dotl ${partnerOn()?'':'off'}"></span><div style="flex:1"><b>${partnerOn()?`متصلين: ${P[L.me]} ♥ ${other()}`:`${other()} مش فاتح${L.me===0?'ة':''} اللعبة دلوقتي`}</b><div class="note" style="margin:0">${L.code===PAIR?'اتصال مباشر':`الغرفة ${esc(L.code)}`}${partnerOn()?'. اختاروا أي لعبة وهتفتح عندكم الاتنين.':'. أول ما يرجع هيتوصل لوحده.'}</div></div><button class="seg" data-a="liveOff">خروج</button></div>`;
+ if(L.st==='wait'||L.st==='connecting')return`<div class="box live"><span class="dotl off"></span><div style="flex:1"><b>${L.st==='connecting'?'بنتصل…':L.code===PAIR?`مستنيين ${other()}`:`الغرفة ${esc(L.code)}`}</b><div class="note" style="margin:0">مستنيين ${other()} ${L.code===PAIR?(L.me===0?'تفتح اللعبة وتدوس «يلا نتصل»':'يفتح اللعبة ويدوس «يلا نتصل»'):(L.me===0?'تدخل الغرفة':'يدخل الغرفة')}…</div></div><button class="seg" data-go="live">عرض</button></div>`;
+ return L.me!=null?`<div class="stack" style="margin-top:14px"><button class="btn tea" data-a="roomGo">نتصل ببعض (أنا ${P[L.me]})</button><button class="link" data-go="live" style="margin:0">مش ${P[L.me]}؟ غيّر الاسم</button></div>`:`<button class="btn tea" data-go="live" style="margin-top:14px">نلعب سوا من موبايلين</button>`;
 }
 V.home=()=>`${hero()}<section class="wrap">
 <div class="score"><span class="c0">${SYM[0]} محمد <b>${W[0]}</b></span><small>مرات الفوز</small><span class="c1"><b>${W[1]}</b> منار ${SYM[1]}</span></div>
@@ -296,33 +302,32 @@ ${DP?'<button class="btn sec" data-a="install" style="margin-bottom:6px">ثبّ�
 <button class="link" data-go="help">إزاي نلعب سوا من موبايلين؟</button>
 </section>`;
 
-V.live=()=>{let b='';
- if(!liveOK)b=`<div class="box"><p style="margin:0">اللعب من موبايلين في نفس الوقت بيشتغل من رابط التطبيق، مش من جوّه صفحة Claude.</p></div>`;
- else if(inClaude&&L.st!=='ok'){b=`${L.st==='err'?`<div class="box"><h3>حصلت مشكلة</h3><p style="margin:0">${esc(L.err)}</p></div>`:''}
- ${L.st==='wait'||L.st==='connecting'?`<div class="box" style="text-align:center"><h3>${L.st==='connecting'?'بنتصل…':'جاهزين ♥'}</h3><p>${L.st==='connecting'?'بنجهّز الاتصال جوه صفحة Claude. ممكن ياخد لحظات.':`مستنيين ${other()} ${L.me===0?'تفتح نفس الصفحة دي من موبايلها وتدوس «نلعب سوا من موبايلين» وتختار اسمها':'يفتح نفس الصفحة دي من موبايله ويدوس «نلعب سوا من موبايلين» ويختار اسمه'}.`}</p></div><button class="link" data-a="liveOff">إلغاء</button>`
- :`<div class="box"><h3>انت مين؟</h3><div class="row">${P.map((n,i)=>`<button class="seg ${L.me===i?'on':''}" data-a="me" data-v="${i}">أنا ${n}</button>`).join('')}</div>
- <button class="btn pri" data-a="roomGo" style="margin-top:12px" ${L.me==null?'disabled':''}>يلا نتصل</button></div>`}
- <div class="box"><h3>جوه صفحة Claude</h3><ol class="steps"><li>الاتنين يفتحوا نفس الصفحة دي، وكل واحد عامل تسجيل دخول في Claude.</li><li>محمد يضيف منار للصفحة من زرار Share فوق، لو مكانتش مضافة.</li><li>كل واحد يختار اسمه ويدوس «يلا نتصل».</li></ol>
- <p class="note">لو الاتصال ما اشتغلش، العبوا بالأكواد على واتساب: موجودة في شبكة القلوب ولودو وإكس أو ومسابقة مين يعرف التاني أكتر.</p></div>`}
+V.live=()=>{let b='';const err=L.st==='err'?`<div class="box"><h3>حصلت مشكلة</h3><p style="margin:0">${esc(L.err)}</p></div>`:'';const pair=L.code===PAIR;
+ if(!liveOK)b=`<div class="box"><p style="margin:0">المتصفح ده مش بيدعم اللعب من موبايلين في نفس الوقت. العبوا بالأكواد على واتساب، أو على موبايل واحد.</p></div>`;
+ else if(L.st==='ok')b=`<div class="box" style="text-align:center"><h3>اتصلتوا ♥</h3><p>${P[L.me]} و${other()} متصلين ببعض. أي لعبة يفتحها واحد فيكم هتفتح عند التاني.</p></div><button class="btn pri" data-go="home">يلا نختار لعبة</button><button class="link" data-a="liveOff">اقفل الاتصال</button>`;
+ else if((L.st==='wait'||L.st==='connecting')&&pair)b=`<div class="box" style="text-align:center"><h3>${L.st==='connecting'?'بنتصل…':'جاهزين ♥'}</h3><p>${L.st==='connecting'?'ثواني وبنوصل.':`مستنيين ${other()} ${L.me===0?'تفتح اللعبة من موبايلها وتدوس «يلا نتصل» وتختار «أنا منار»':'يفتح اللعبة من موبايله ويدوس «يلا نتصل» ويختار «أنا محمد»'}. مفيش أكواد ولا أرقام.`}</p></div><button class="btn pri" data-go="home">نستنى في الصفحة الرئيسية</button><button class="link" data-a="liveOff">إلغاء</button>`;
  else if(L.st==='wait'||L.st==='connecting'){const share=`تعالي/تعالى نلعب «محمد ومنار»: افتح اللعبة ودوس «نلعب سوا من موبايلين» واكتب رقم الغرفة ${L.code}`+(/^https?:/.test(location.protocol)?`\n${location.origin+location.pathname}`:'');
   b=`<div class="box" style="text-align:center"><p style="margin:0">رقم الغرفة</p><div class="big">${esc(L.code)}</div>
   <p>${L.st==='connecting'?'بنتصل بالسيرفر…':`${other()} ${L.me===0?'تفتح اللعبة وتدوس «نلعب سوا من موبايلين» وتكتب الرقم ده':'يفتح اللعبة ويدوس «نلعب سوا من موبايلين» ويكتب الرقم ده'}.`}</p>
   <p class="note">مستنيين ${other()}…</p></div>
   <div class="row"><button class="btn sec" data-a="copyRoom">انسخ الرقم</button><a class="btn tea" href="https://wa.me/?text=${encodeURIComponent(share)}" target="_blank" rel="noopener">ابعته واتساب</a></div>
   <button class="link" data-a="liveOff">إلغاء</button>`}
- else if(L.st==='ok')b=`<div class="box" style="text-align:center"><h3>اتصلتوا ♥</h3><p>${P[L.me]} و${other()} في نفس الغرفة.</p></div><button class="btn pri" data-go="home">يلا نختار لعبة</button>`;
- else b=`${L.st==='err'?`<div class="box"><h3>حصلت مشكلة</h3><p style="margin:0">${esc(L.err)}</p></div>`:''}
- <div class="box"><h3>انت مين؟</h3><div class="row">${P.map((n,i)=>`<button class="seg ${L.me===i?'on':''}" data-a="me" data-v="${i}">أنا ${n}</button>`).join('')}</div></div>
- <div class="box"><h3>واحد فيكم يعمل غرفة</h3><button class="btn pri" data-a="host" ${L.me==null?'disabled':''}>اعمل غرفة جديدة</button></div>
- <div class="box"><h3>والتاني يدخلها</h3><div class="stack"><input class="in" id="room" inputmode="numeric" maxlength="6" placeholder="رقم الغرفة (6 أرقام)" aria-label="رقم الغرفة"><p class="err" id="rerr"></p><button class="btn tea" data-a="join" ${L.me==null?'disabled':''}>ادخل الغرفة</button></div></div>
- <p class="note">محتاجين نت على الموبايلين، والموبايلين مش لازم يكونوا على نفس الواي فاي.</p>`;
+ else b=`${err}<div class="box"><h3>انت مين؟</h3><div class="row">${P.map((n,i)=>`<button class="seg ${L.me===i?'on':''}" data-a="me" data-v="${i}">أنا ${n}</button>`).join('')}</div>
+ <button class="btn pri" data-a="roomGo" style="margin-top:12px" ${L.me==null?'disabled':''}>يلا نتصل</button>
+ <p class="note">كل واحد يعمل كده من موبايله مرة واحدة بس، من غير أكواد ولا أرقام. بعد كده كل ما تفتحوا اللعبة هتتصلوا لوحدكم.</p></div>
+ ${inClaude?`<div class="box"><h3>لو فاتحين من صفحة Claude</h3><p style="margin:0">الاتصال ممكن ما يشتغلش هنا إلا لو الاتنين عاملين تسجيل دخول في Claude، ومحمد ضاف منار للصفحة من زرار Share فوق. أضمن حل رابط التطبيق.</p></div>`:''}
+ <details class="box"><summary>عايزين تلعبوا في غرفة برقم بدل كده؟</summary>
+ <div class="box" style="margin-top:10px"><h3>واحد فيكم يعمل غرفة</h3><button class="btn pri" data-a="host" ${L.me==null?'disabled':''}>اعمل غرفة جديدة</button></div>
+ <div class="box"><h3>والتاني يدخلها</h3><div class="stack"><input class="in" id="room" inputmode="numeric" maxlength="6" placeholder="رقم الغرفة (6 أرقام)" aria-label="رقم الغرفة"><p class="err" id="rerr"></p><button class="btn tea" data-a="join" ${L.me==null?'disabled':''}>ادخل الغرفة</button></div></div></details>
+ <p class="note">محتاجين نت على الموبايلين، ومش لازم يكونوا على نفس الواي فاي.</p>`;
  return`${bar('نلعب سوا من موبايلين')}<section class="wrap">${b}</section>`};
 
 V.help=()=>`${bar('إزاي نلعب سوا؟')}<section class="wrap">
 <div class="box"><h3>من موبايلين في نفس الوقت</h3>
-<ol class="steps"><li>الاتنين يفتحوا اللعبة، والنت شغال. من رابط التطبيق بتشتغل على طول، ومن صفحة Claude لازم الاتنين يكونوا عاملين تسجيل دخول ومنار مضافة للصفحة.</li>
-${inClaude?'<li>كل واحد يدوس «نلعب سوا من موبايلين»، يختار اسمه، ويدوس «يلا نتصل».</li>':'<li>واحد يدوس «نلعب سوا من موبايلين»، يختار اسمه، ويعمل غرفة ويبعت رقمها.</li><li>التاني يدوس نفس الزرار، يختار اسمه، ويكتب الرقم.</li>'}
-<li>أي لعبة يفتحها واحد فيكم هتفتح عند التاني. كل الألعاب بتشتغل كده.</li></ol></div>
+<ol class="steps"><li>كل واحد يفتح اللعبة من موبايله، والنت شغال.</li>
+<li>يدوس «نلعب سوا من موبايلين»، يختار اسمه، ويدوس «يلا نتصل». مفيش أكواد ولا أرقام.</li>
+<li>بعد أول مرة، كل ما تفتحوا اللعبة هتتصلوا لوحدكم، وأي لعبة يفتحها واحد هتفتح عند التاني.</li></ol>
+<p class="note">أضمن حاجة رابط التطبيق. من صفحة Claude ممكن الاتصال ما يشتغلش إلا لو الاتنين عاملين تسجيل دخول ومنار مضافة للصفحة من زرار Share.</p></div>
 <div class="box"><h3>لو الاتصال ما اشتغلش: أكواد واتساب</h3><p style="margin:0">في شبكة القلوب ولودو وإكس أو: كل واحد يلعب دوره، ياخد الكود ويبعته للتاني على واتساب، والتاني يحطه ويكمل. مسابقة مين يعرف التاني أكتر ليها أكواد برضه. الباقي (العجلة، صراحة ولا جرأة، زهر الشقاوة) بيتلعب على موبايل واحد بالدور.</p></div>
 <div class="box"><h3>على موبايل واحد</h3><p style="margin:0">كل الألعاب بتشتغل على موبايل واحد بالدور، ومن غير نت كمان بعد ما تتثبّت.</p></div>
 <div class="box"><h3>نثبّتها كتطبيق</h3>
@@ -479,7 +484,7 @@ const A={
  dotsLive:()=>{S.dots=newGame(S.size,'live');lsend({t:'dots',g:S.dots});go('dots')},
  again:()=>{const g=S.dots;S.dots=newGame(g.n,g.mode);S.dots.me=g.me;if(g.mode==='live')lsend({t:'dots',g:S.dots});render()},
  me:el=>{L.me=+el.dataset.v;store.set('mm_me',L.me);render()},
- roomGo:()=>{if(L.me==null)return;liveStart('claude');render()},
+ roomGo:()=>{if(L.me==null)return;liveStart(PAIR);render()},
  host:()=>{if(L.me==null)return;liveStart(String(100000+Math.floor(Math.random()*900000)));go('live')},
  join:()=>{if(L.me==null)return;const v=digits(document.getElementById('room').value);if(v.length!==6){document.getElementById('rerr').textContent='رقم الغرفة 6 أرقام.';return}liveStart(v);go('live')},
  liveOff:()=>{liveStop();go('home')},
@@ -525,8 +530,8 @@ function countWin(s,w){if(!S.cg)S.cg=[];if(w<0||S.cg.includes(s.gid))return;W[w]
 const VAL={
  ludo:s=>(s.k===2||s.k===4)&&isInt(s.t,0,1)&&Array.isArray(s.tok)&&s.tok.length===2&&s.tok.every(a=>Array.isArray(a)&&a.length===s.k&&a.every(x=>isInt(x,-1,56)))&&isInt(s.die||0,0,6),
  xo:s=>typeof s.b==='string'&&/^[-01]{9}$/.test(s.b)&&isInt(s.t,0,1),
- tod:s=>isInt(s.t,0,1)&&isInt(s.lvl,0,1)&&Array.isArray(s.h)&&s.h.length===2&&s.h.every(x=>isInt(x,0,9999))&&(s.card==null||(isInt(s.card.k,0,1)&&isInt(s.card.i,0,99))),
- dice:s=>isInt(s.t,0,1)&&Array.isArray(s.h)&&s.h.length===2&&s.h.every(x=>isInt(x,0,9999))&&(s.d==null||(Array.isArray(s.d)&&s.d.length===3&&s.d.every(x=>isInt(x,0,5))))
+ tod:s=>isInt(s.t,0,1)&&isInt(s.lvl,0,2)&&Array.isArray(s.h)&&s.h.length===2&&s.h.every(x=>isInt(x,0,9999))&&(s.card==null||(isInt(s.card.k,0,1)&&isInt(s.card.i,0,99))),
+ dice:s=>isInt(s.t,0,1)&&Array.isArray(s.h)&&s.h.length===2&&s.h.every(x=>isInt(x,0,9999))&&(s.d==null||(Array.isArray(s.d)&&s.d.length===3&&s.d.every(x=>isInt(x,0,5))))&&(s.hot==null||typeof s.hot==='boolean')
 };
 function applySt(k,s){if(!GS[k]||!s||typeof s!=='object'||!VAL[k](s))return;
  s.mode='live';s.me=null;if(typeof s.note!=='string')s.note='';s.note=s.note.slice(0,120);
@@ -671,6 +676,10 @@ const TOD=[
 [ // شقي
  [['إيه أكتر لبس بيعجبك على منار؟','إيه أكتر لبس بيعجبك على محمد؟'],['إيه أكتر حاجة في شكل منار بتلخبطك؟','إيه أكتر حاجة في شكل محمد بتلخبطك؟'],'إيه أحلى بوسة فاكرها لينا؟','لو معانا ليلة كاملة من غير موبايلات، نفسك نقضيها إزاي؟',['إيه أكتر كلمة غزل نفسك تسمعها من منار؟','إيه أكتر كلمة غزل نفسك تسمعيها من محمد؟'],['إيه الريحة اللي بتفكّرك بمنار؟','إيه الريحة اللي بتفكّرك بمحمد؟'],['كمّل الجملة: «أول ما ببص في عيون منار…»','كمّلي الجملة: «أول ما ببص في عيون محمد…»'],['إمتى آخر مرة منار وحشتك قوي؟','إمتى آخر مرة محمد وحشك قوي؟'],['لو منار هتلبس حاجة علشانك انت بس، نفسك تكون إيه؟','لو محمد هيلبس حاجة علشانك انتي بس، نفسك تكون إيه؟'],'إيه أجرأ حاجة نفسك نعملها سوا في خروجة؟',['إيه أحلى حضن فاكره مع منار؟','إيه أحلى حضن فاكراه مع محمد؟'],'فين أكتر مكان نفسك نسافره لوحدنا خالص؟'],
  [['بوسة على خد منار','بوسة على خد محمد'],['اهمس في ودن منار بجملة غزل','اهمسي في ودن محمد بجملة غزل'],'حضن طويل 20 ثانية من غير ولا كلمة',['مساج لكتاف منار دقيقة كاملة','مساج لكتاف محمد دقيقة كاملة'],['بوسة على إيد منار وانت باصص في عينيها','بوسة على إيد محمد وانتي باصّة في عينيه'],['اوصف منار بصوت واطي في ودنها 15 ثانية','اوصفي محمد بصوت واطي في ودنه 15 ثانية'],['منار تختار مكان على وشها وانت تبوسه','محمد يختار مكان على وشه وانتي تبوسيه'],['ارقص مع منار رقصة سلو قريبة قوي','ارقصي مع محمد رقصة سلو قريبة قوي'],['غمّض عينيك ومنار تقرّب منك من غير ما تلمسك 20 ثانية','غمّضي عينيكي ومحمد يقرّب منك من غير ما يلمسك 20 ثانية'],['ابعت لمنار رسالة شقية دلوقتي وهي جنبك','ابعتي لمحمد رسالة شقية دلوقتي وهو جنبك'],['مشّي صوابعك على دراع منار من إيدها لكتفها ببطء','مشّي صوابعك على دراع محمد من إيده لكتفه ببطء'],['منار تطلب منك أي طلب رومانسي وانت تنفّذه','محمد يطلب منك أي طلب رومانسي وانتي تنفّذيه']]
+],
+[ // نار
+ [["إيه أكتر لحظة بينا حسيت فيها إنك مش قادر تقاوم منار؟", "إيه أكتر لحظة بينا حسيتي فيها إنك مش قادرة تقاومي محمد؟"], "لو هنختار ليلة مثالية لينا من أولها لآخرها، تبقى إزاي بالتفصيل؟", ["إيه الحاجة اللي منار بتعملها وبتجننك من غير ما تقصد؟", "إيه الحاجة اللي محمد بيعملها وبتجننك من غير ما يقصد؟"], ["فين أغرب مكان نفسك تبوس فيه منار؟", "فين أغرب مكان نفسك تبوسي فيه محمد؟"], ["إيه اللبس اللي لو منار لبسته الليلة مش هتعرف تركّز في أي حاجة؟", "إيه اللبس اللي لو محمد لبسه الليلة مش هتعرفي تركّزي في أي حاجة؟"], "بتحب البوسة أكتر إزاي: سريعة ولا طويلة ولا مفاجأة؟", ["إيه الكلمة اللي لو منار قالتهالك بصوت واطي هتدوب؟", "إيه الكلمة اللي لو محمد قالهالك بصوت واطي هتدوبي؟"], ["إيه أكتر حتة في منار بتحب تبوسها؟", "إيه أكتر حتة في محمد بتحبي تبوسيها؟"], "لو صحينا بكرة في أوضة على البحر لوحدنا، أول حاجة هتعملها إيه؟", ["هتدّي منار كام من 10 في البوس؟ وليه مش 10؟", "هتدّي محمد كام من 10 في البوس؟ وليه مش 10؟"], ["إيه الحاجة اللي نفسك منار تعملهالك ومكسوف تطلبها؟", "إيه الحاجة اللي نفسك محمد يعملهالك ومكسوفة تطلبيها؟"], ["إيه أكتر برفان أو ريحة على منار بتلخبطك؟", "إيه أكتر برفان أو ريحة على محمد بتلخبطك؟"], "إيه أكتر ذكرى رومانسية لينا لسه بتخلّي قلبك يدق لما تفتكرها؟", ["لو منار بعتتلك رسالة شقية وانت في الشغل، هتعمل إيه؟", "لو محمد بعتلك رسالة شقية وانتي برا، هتعملي إيه؟"], "إيه أكتر حاجة نفسك نجربها سوا ولسه ما عملناهاش؟", ["إمتى آخر مرة بصّيت لمنار وقلت في سرك «يا نهار أبيض»؟", "إمتى آخر مرة بصّيتي لمحمد وقلتي في سرك «يا نهار أبيض»؟"]],
+ ["بوسة طويلة 10 ثواني من غير ما حد يبعد", ["غمّض عينيك ومنار تبوسك في 3 أماكن، وانت تخمّن كانوا فين", "غمّضي عينيكي ومحمد يبوسك في 3 أماكن، وانتي تخمّني كانوا فين"], ["بوس رقبة منار بالراحة", "بوسي رقبة محمد بالراحة"], ["خلّي منار تقعد على رجلك دقيقة وانت بتقولها كلام حلو في ودنها", "اقعدي على رجل محمد دقيقة وانتي بتقوليله كلام حلو في ودنه"], ["حضن من ورا لمنار 30 ثانية وبوسة على كتفها", "حضن من ورا لمحمد 30 ثانية وبوسة على كتفه"], ["اكتب بصباعك كلمة على ضهر منار وهي تخمّنها", "اكتبي بصباعك كلمة على ضهر محمد وهو يخمّنها"], ["أكّل منار حاجة حلوة بإيدك، وبعدها بوسة", "أكّلي محمد حاجة حلوة بإيدك، وبعدها بوسة"], ["مساج لرجلين منار دقيقتين", "مساج لرجلين محمد دقيقتين"], "قلّدوا أول بوسة بينكم بالظبط", ["منار تختار 3 أماكن تبوسها فيهم، وانت تنفّذ ببطء", "محمد يختار 3 أماكن تبوسيه فيهم، وانتي تنفّذي ببطء"], ["اهمس لمنار بأكتر حاجة نفسك تعملها معاها الليلة", "اهمسي لمحمد بأكتر حاجة نفسك تعمليها معاه الليلة"], ["ارقص لمنار رقصة شقية 30 ثانية", "ارقصي لمحمد رقصة شقية 30 ثانية"], ["بوسة على كل صباع من صوابع إيد منار", "بوسة على كل صباع من صوابع إيد محمد"], ["بُص لمنار من فوق لتحت ببطء وقولها رأيك بصراحة", "بُصّي لمحمد من فوق لتحت ببطء وقوليله رأيك بصراحة"], ["قول لمنار 5 حاجات بتحبها في شكلها وجسمها", "قولي لمحمد 5 حاجات بتحبيها في شكله وجسمه"], ["بوسة على رقبة منار وبعدها على ودنها", "بوسة على رقبة محمد وبعدها على ودنه"], ["منار هي اللي بتقرّر الـ10 دقايق الجايين، وانت تنفّذ", "محمد هو اللي بيقرّر الـ10 دقايق الجايين، وانتي تنفّذي"], ["امشي بشفايفك على دراع منار من إيدها لكتفها", "امشي بشفايفك على دراع محمد من إيده لكتفه"], "اطفوا النور 30 ثانية واعملوا اللي تحبوه 😉", ["اقلع ساعتك أو خاتمك بأشيك طريقة وانت باصص لمنار", "اقلعي الحلق أو الخاتم بأشيك طريقة وانتي باصّة لمحمد"]]
 ]];
 const todTxt=(g,p)=>{const x=TOD[g.lvl][g.card.k][g.card.i];return Array.isArray(x)?x[p]:x};
 function todState(){let g=S.tod;
@@ -682,30 +691,35 @@ function todPick(k){const g=S.tod;if(!g||g.card||!gCan(g,g.t))return;const n=TOD
 function todDone(ok){const g=S.tod;if(!g||!g.card||!gCan(g,g.t))return;if(ok)g.h[g.t]++;else g.h[1-g.t]++;g.card=null;g.t=1-g.t;gPush('tod');render()}
 V.tod=()=>{const g=todState(),p=g.t,can=gCan(g,p);
  return`${bar('صراحة ولا جرأة')}<section class="wrap">
-<div class="row">${['حلو','شقي 🔥'].map((x,i)=>`<button class="seg ${g.lvl===i?'on':''}" data-a="tlvl" data-v="${i}" ${can&&!g.card?'':'disabled'}>${x}</button>`).join('')}</div>
+<div class="row"><div class="row3" style="flex:1;width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${['حلو','شقي 🔥','نار 🌶️'].map((x,i)=>`<button class="seg ${g.lvl===i?'on':''}" data-a="tlvl" data-v="${i}" ${can&&!g.card?'':'disabled'}>${x}</button>`).join('')}</div></div>
 <div class="pills" style="margin-top:12px">${P.map((nm,i)=>`<div class="pill p${i} ${g.t===i?'on':''}"><div class="who">${nm}${gMine(g)===i?' (انت)':''}</div><div class="n c${i}">${g.h[i]} ♥</div></div>`).join('')}</div>
 ${g.card?`<div class="card"><span class="cat">${g.card.k?'جرأة':'صراحة'}</span><p>${esc(todTxt(g,p))}</p>${can?`<div class="row"><button class="btn pri" data-a="tdone">${g.card.k?g2(p,'عملتها ♥','عملتها ♥'):g2(p,'جاوبت ♥','جاوبت ♥')}</button><button class="btn sec" data-a="tskip">${g2(p,'هعدّيها','هعدّيها')}</button></div><p class="note">لو عدّيتها، القلب يروح لـ${P[1-p]}.</p>`:`<p class="msg">مستنيين ${P[p]}…</p>`}</div>`
 :can?`${turnMsg(g,p,'')}<div class="row"><button class="btn tea" data-a="tpick" data-v="0">صراحة</button><button class="btn pri" data-a="tpick" data-v="1">جرأة</button></div>`:`<p class="msg">مستنيين ${P[p]} ${p?'تختار':'يختار'}…</p>`}
-<p class="note">«حلو» كلام رومانسي، و«شقي» تحديات جريئة شوية لينا احنا الاتنين بس.</p>
+<p class="note">«حلو» كلام رومانسي، و«شقي» جريء شوية، و«نار» للمتجوزين بس 🌶️. لينا احنا الاتنين بس.</p>
 ${liveNote(g)}</section>`};
 
 /* ---------- زهر الشقاوة (للأزواج) ---------- */
+const DACT2=['بوسة طويلة','بوسة خفيفة','عضة صغيرة','نفخة دافية','مساج بطيء','لمسة بأطراف صوابعك'],DPL2=['شفايف','رقبة','ودن','كتف','ضهر',null],DTM2=['10 ثواني','20 ثانية','30 ثانية','دقيقة','دقيقتين',null];
 const DACT=['بوسة','لمسة','مساج','نفخة خفيفة','دغدغة','رسم قلب بصباعك'],DPL=['إيد','خد','جبين','رقبة','كتف','ودن'],DTM=['5 ثواني','10 ثواني','15 ثانية','20 ثانية','30 ثانية',null];
 function diceState(){let g=S.dice;
- if(linked()){if(!g||g.mode!=='live'){g=S.dice=gBase({mode:'live',t:nextT(),h:[0,0],d:null,roll:0});gPush('dice')}}
- else if(!g||g.mode==='live'){g=S.dice=gBase({t:g?g.t:nextT(),h:g?g.h:[0,0],d:null,roll:0})}
+ if(linked()){if(!g||g.mode!=='live'){g=S.dice=gBase({mode:'live',t:nextT(),h:[0,0],d:null,roll:0,hot:g?!!g.hot:false});gPush('dice')}}
+ else if(!g||g.mode==='live'){g=S.dice=gBase({t:g?g.t:nextT(),h:g?g.h:[0,0],d:null,roll:0,hot:g?!!g.hot:false})}
  return g}
 function diceRoll(){const g=S.dice;if(!g||g.d||!gCan(g,g.t))return;g.d=[0,1,2].map(()=>Math.floor(Math.random()*6));g.roll=(g.roll||0)+1;gPush('dice');render()}
 function diceDone(ok){const g=S.dice;if(!g||!g.d||!gCan(g,g.t))return;if(ok)g.h[g.t]++;g.d=null;g.t=1-g.t;gPush('dice');render()}
 V.dice=()=>{const g=diceState(),p=g.t,o=1-p,can=gCan(g,p),anim=g.d&&(g.roll||0)!==RS.dice;RS.dice=g.roll||0;
- const tm=g.d?(DTM[g.d[2]]||`المدة اللي ${P[o]} ${o?'تختارها':'يختارها'}`):'';
+ const AC=g.hot?DACT2:DACT,PL=g.hot?DPL2:DPL,TM=g.hot?DTM2:DTM;
+ const lab=j=>j===0?AC[g.d[0]]:j===1?(PL[g.d[1]]||'اختيار '+P[o]):(TM[g.d[2]]||'اختيار '+P[o]);
+ const where=g.d?(PL[g.d[1]]?`على ${PL[g.d[1]]} ${P[o]}`:`في المكان اللي ${P[o]} ${o?'تختاره':'يختاره'}`):'';
+ const tm=g.d?(TM[g.d[2]]?'لمدة '+TM[g.d[2]]:`المدة اللي ${P[o]} ${o?'تختارها':'يختارها'}`):'';
  return`${bar('زهر الشقاوة')}<section class="wrap">
-<div class="pills">${P.map((nm,i)=>`<div class="pill p${i} ${g.t===i?'on':''}"><div class="who">${nm}${gMine(g)===i?' (انت)':''}</div><div class="n c${i}">${g.h[i]} ♥</div></div>`).join('')}</div>
+<div class="row">${['شقي 🔥','نار 🌶️'].map((x,i)=>`<button class="seg ${!!g.hot===!!i?'on':''}" data-a="dhot" data-v="${i}" ${can&&!g.d?'':'disabled'}>${x}</button>`).join('')}</div>
+<div class="pills" style="margin-top:12px">${P.map((nm,i)=>`<div class="pill p${i} ${g.t===i?'on':''}"><div class="who">${nm}${gMine(g)===i?' (انت)':''}</div><div class="n c${i}">${g.h[i]} ♥</div></div>`).join('')}</div>
 ${turnMsg(g,p,g.d?'':'ارمي الزهر')}
-<div class="dice3 ${anim?'anim':''}">${[0,1,2].map(j=>`<div class="dz"><small>${['إيه؟','فين؟','قد إيه؟'][j]}</small><b>${g.d?esc(j===0?DACT[g.d[0]]:j===1?DPL[g.d[1]]:(DTM[g.d[2]]||'اختيار '+P[o])):'؟'}</b></div>`).join('')}</div>
-${g.d?`<div class="card"><p>${P[p]} ${g2(p,'يعمل','تعمل')} لـ${P[o]}: ${esc(DACT[g.d[0]])} على ${esc(DPL[g.d[1]])} ${P[o]}، ${DTM[g.d[2]]?'لمدة '+DTM[g.d[2]]:esc(tm)}</p>${can?`<div class="row"><button class="btn pri" data-a="ddone">تم ♥</button><button class="btn sec" data-a="dskip">نعدّيها</button></div>`:`<p class="msg">مستنيين ${P[p]}…</p>`}</div>`
+<div class="dice3 ${anim?'anim':''}">${[0,1,2].map(j=>`<div class="dz"><small>${['إيه؟','فين؟','قد إيه؟'][j]}</small><b>${g.d?esc(lab(j)):'؟'}</b></div>`).join('')}</div>
+${g.d?`<div class="card"><p>${P[p]} ${g2(p,'يعمل','تعمل')} لـ${P[o]}: ${esc(AC[g.d[0]])} ${esc(where)}، ${esc(tm)}</p>${can?`<div class="row"><button class="btn pri" data-a="ddone">تم ♥</button><button class="btn sec" data-a="dskip">نعدّيها</button></div>`:`<p class="msg">مستنيين ${P[p]}…</p>`}</div>`
 :can?`<button class="btn ${p?'pri':'tea'}" data-a="droll">ارمي الزهر</button>`:''}
-<p class="note">3 زهرات: واحدة بتقول تعمل إيه، وواحدة فين، وواحدة قد إيه. لينا احنا الاتنين بس ♥</p>
+<p class="note">3 زهرات: واحدة بتقول تعمل إيه، وواحدة فين، وواحدة قد إيه. «نار» للمتجوزين بس 🌶️</p>
 ${liveNote(g)}</section>`};
 
 const icoLudo=`<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="6" width="52" height="52" rx="12" fill="var(--card)" stroke="var(--line)" stroke-width="2"/><rect x="8" y="8" width="20" height="20" rx="6" fill="var(--teal)"/><rect x="36" y="36" width="20" height="20" rx="6" fill="var(--rose)"/><rect x="36" y="8" width="20" height="20" rx="6" fill="#e0a21c" opacity=".45"/><rect x="8" y="36" width="20" height="20" rx="6" fill="#8a3a55" opacity=".45"/><path d="M26 26 L38 26 L32 32Z M26 38 L38 38 L32 32Z" fill="var(--ink)" opacity=".5"/><circle cx="18" cy="18" r="5" fill="#fff"/><circle cx="46" cy="46" r="5" fill="#fff"/></svg>`;
@@ -735,6 +749,7 @@ Object.assign(A,{
  tdone:()=>todDone(true),
  tskip:()=>todDone(false),
  droll:diceRoll,
+ dhot:el=>{const g=S.dice;if(!g||g.d||!gCan(g,g.t))return;g.hot=el.dataset.v==='1';gPush('dice');render()},
  ddone:()=>diceDone(true),
  dskip:()=>diceDone(false)
 });
@@ -750,7 +765,7 @@ app.addEventListener('click',e=>{
 function snap(){const c=JSON.parse(JSON.stringify(S));if(c.scr==='live')c.scr='home';return c}
 function start(d){S=Object.assign(fresh(),d&&d.S||store.get('mm_state',{}));
  const room=store.get('mm_room',null);
- if(liveOK&&room&&room.code&&room.me===L.me&&L.me!=null&&Date.now()-room.at<12*3600e3){liveStart(String(room.code))}
+ if(liveOK&&room&&room.code&&room.me===L.me&&L.me!=null&&(room.code===PAIR||room.code==='claude'||Date.now()-room.at<12*3600e3)){liveStart(room.code==='claude'?PAIR:String(room.code))}
  else{if(S.dots&&S.dots.mode==='live')S.dots.mode='local';if(S.wheel)S.wheel.live=false;if(S.quiz&&S.quiz.mode==='live')S.quiz=null;for(const k in GS)if(S[k]&&S[k].mode==='live')S[k].mode='local';if(S.scr==='quiz'&&!S.quiz)S.scr='quizMenu'}
  render()}
 const saveState=()=>{try{store.set('mm_state',snap());const r=store.get('mm_room',null);if(r&&L.st!=='off'&&L.st!=='err'){r.at=Date.now();store.set('mm_room',r)}}catch(e){}};
