@@ -119,7 +119,9 @@ textarea.in{width:100%;border-radius:14px;border:2px solid var(--line);backgroun
 .reels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}.reel{background:var(--card);border:3px solid var(--line);border-radius:18px;padding:10px 6px;text-align:center;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0}.reel small{color:var(--soft);font-weight:700}.reel .e{font-size:40px;line-height:1.1}.reel b{font-size:15px;line-height:1.35}.reel.lk{border-color:#ffb627}.reel.r0,.reel.r1{animation:rl .45s ease-out}.reel.lk{animation:none}@keyframes rl{from{transform:rotateX(80deg)}to{transform:none}}
 @media (prefers-reduced-motion:reduce){.reel.r0,.reel.r1{animation:none}}
 .modes{display:grid;gap:6px;margin:0 0 12px}.modes .seg{min-height:42px;font-size:14px;padding:0 4px}
-@media (prefers-reduced-motion:reduce){.wh,.pill{transition:none}.c4c.drop,.mc.up{animation:none}}
+.feed{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px 14px;margin:0 0 12px}.feed h3{font-size:15px;color:var(--soft);margin:0 0 6px;font-weight:700}.fr{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-top:1px solid var(--line);font-weight:700}.fr:first-of-type{border-top:0}.fr .fg{color:var(--soft);font-size:14px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--wine);color:#fff;padding:12px 20px;border-radius:16px;font-weight:800;font-size:16px;box-shadow:0 8px 30px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;z-index:50;max-width:90vw;text-align:center}.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media (prefers-reduced-motion:reduce){.toast{transition:opacity .3s}.wh,.pill{transition:none}.c4c.drop,.mc.up{animation:none}}
 </style>
 </head>
 <body>
@@ -139,6 +141,31 @@ const RM={r:null,ring:{},off:[],alive:false};
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const W=store.get('mm_wins',[0,0]);
 const saveW=()=>store.set('mm_wins',W);
+/* ---------- لوحة الفوز المشتركة + نتايج بعض ---------- */
+const GAN={ludo:'لودو',xo:'إكس أو',dots:'شبكة القلوب',quiz:'مين يعرف التاني',c4:'أربعة في صف',mem:'لعبة الذاكرة',dama:'ضامة',snk:'سلم وتعبان',bs:'الحرب البحرية',kw:'كلمة السر',rps:'حجرة ورقة مقص'};
+const SCORE=(()=>{const s=store.get('mm_score',null);if(s&&s.seen&&Array.isArray(s.ord)&&Array.isArray(s.feed))return s;return{seen:{},ord:[],feed:[]}})();
+const saveScore=()=>store.set('mm_score',SCORE);
+function recordWin(gid,win,k,remote){if(!isInt(win,0,1)||!gid)return false;gid=String(gid).slice(0,40);
+ if(SCORE.seen[gid]!=null)return false;
+ SCORE.seen[gid]=win;SCORE.ord.push(gid);while(SCORE.ord.length>200){const g=SCORE.ord.shift();delete SCORE.seen[g]}
+ W[win]++;saveW();
+ SCORE.feed.unshift({k:(k||'').slice(0,8),win,at:Date.now()});if(SCORE.feed.length>40)SCORE.feed.pop();
+ saveScore();
+ if(!remote&&linked())lsend({t:'won',gid,win,k:(k||'').slice(0,8)});
+ if(remote&&partnerOn())toast(`${P[win]} ${g2(win,'كسب','كسبت')} ${GAN[k]||'لعبة'} 🏆`);
+ if(S.scr==='home')render();
+ return true}
+function scoreFeedPayload(){return SCORE.feed.slice(0,60).map((f,i)=>({gid:SCORE.ord[SCORE.ord.length-1-i]||('h'+i),win:f.win,k:f.k,at:f.at}))}
+function onScoreSync(list){if(!Array.isArray(list))return;let ch=false;
+ for(const e of list.slice(0,60)){if(!e||!isInt(e.win,0,1)||!e.gid)continue;const gid=String(e.gid).slice(0,40);if(SCORE.seen[gid]!=null)continue;
+  SCORE.seen[gid]=e.win;SCORE.ord.push(gid);W[e.win]++;SCORE.feed.unshift({k:(typeof e.k==='string'?e.k:'').slice(0,8),win:e.win,at:+e.at||Date.now()});ch=true}
+ if(ch){while(SCORE.ord.length>200){const g=SCORE.ord.shift();delete SCORE.seen[g]}if(SCORE.feed.length>40)SCORE.feed.length=40;saveW();saveScore();if(S.scr==='home')render()}}
+let TOTM=0;
+function toast(msg){let el=document.getElementById('mmtoast');if(!el){el=document.createElement('div');el.id='mmtoast';el.className='toast';document.body.appendChild(el)}
+ el.textContent=msg;el.classList.add('show');clearTimeout(TOTM);TOTM=setTimeout(()=>el.classList.remove('show'),3600)}
+function feedHtml(){if(!SCORE.feed.length)return'';
+ return`<div class="feed"><h3>آخر النتايج بينكم</h3>${SCORE.feed.slice(0,6).map(f=>`<div class="fr"><span class="c${f.win}">${SYM[f.win]} ${P[f.win]}</span><span class="fg">${esc(GAN[f.k]||'لعبة')}</span></div>`).join('')}</div>`}
+
 const g2=(p,m,f)=>p===0?m:f;
 const digits=s=>String(s).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/\D/g,'');
 let S,DP=null;
@@ -281,6 +308,7 @@ function onMsg(m,force){
   if(S.dots&&S.dots.mode==='live')lsend({t:'dots',g:S.dots,sync:1});
   if(S.wheel&&S.wheel.live)lsend({t:'wheel',w:S.wheel,sync:1});
   for(const k in GS)if(S[k]&&S[k].mode==='live')lsend({t:'st',k,s:S[k],sync:1});
+  lsend({t:'score',f:scoreFeedPayload()});
   if(S.quiz&&S.quiz.mode==='live'&&S.quiz.step!=='result'){lsend({t:'quiz',r:S.quiz.r,gid:S.quiz.gid,ts:S.quiz.ts});if(L.lastQ&&L.lastQ.gid===S.quiz.gid)lsend(Object.assign({},L.lastQ))}
  }
  L.sync=!!m.sync||!!force;
@@ -290,6 +318,8 @@ function onMsg(m,force){
  else if(m.t==='quiz')applyQuiz(m);
  else if(m.t==='qans')applyQans(m);
  else if(m.t==='st')applySt(String(m.k),m.s);
+ else if(m.t==='won')recordWin(m.gid,m.win,typeof m.k==='string'?m.k:'',true);
+ else if(m.t==='score')onScoreSync(m.f);
  else if(m.t==='bye'){L.st='wait';L.seen=0;L.was=false}
  L.sync=false;
  if(first&&S.scr==='live')go('home');else if(m.t==='hello'||m.t==='bye'||first)rerender();
@@ -306,7 +336,8 @@ function liveBox(){
  return L.me!=null?`<div class="stack" style="margin-top:14px"><button class="btn tea" data-a="roomGo">نتصل ببعض (أنا ${P[L.me]})</button><button class="link" data-go="live" style="margin:0">مش ${P[L.me]}؟ غيّر الاسم</button></div>`:`<button class="btn tea" data-go="live" style="margin-top:14px">نلعب سوا من موبايلين</button>`;
 }
 V.home=()=>`${hero()}<section class="wrap">
-<div class="score"><span class="c0">${SYM[0]} محمد <b>${W[0]}</b></span><small>مرات الفوز</small><span class="c1"><b>${W[1]}</b> منار ${SYM[1]}</span></div>
+<div class="score"><span class="c0">${SYM[0]} محمد <b>${W[0]}</b></span><small>${linked()?'فوزكم سوا':'مرات الفوز'}</small><span class="c1"><b>${W[1]}</b> منار ${SYM[1]}</span></div>
+${feedHtml()}
 ${liveBox()}
 <div class="games">
 ${gcard('emo','خمّن الإيموجي','واحد يكتب مثل أو فيلم بالإيموجي، والتاني يخمّن.',icoEmo)}
@@ -414,7 +445,7 @@ V.dots=()=>{
  for(let r=0;r<=n;r++)for(let c=0;c<=n;c++)d+=`<circle class="dot" cx="${M+c*U}" cy="${M+r*U}" r="9"/>`;
  let msg;
  if(g.over){const w=g.sc[0]===g.sc[1]?-1:(g.sc[0]>g.sc[1]?0:1);
-  if(w>=0&&S.counted!==g.gid){W[w]++;saveW();S.counted=g.gid}
+  if(w>=0){recordWin(g.gid,w,'dots');S.counted=g.gid}
   msg=`<div class="banner"><h3>${w<0?'تعادل!':w===0?'محمد كسب ★':'منار كسبت ♥'}</h3><p style="margin:6px 0 12px">${w<0?'يعني الاتنين كسبوا، وده أحلى.':w===0?'منار، الجولة الجاية ليكي.':'محمد، حاول تاني يا بطل.'}</p>
   <button class="btn sec" data-a="again">جولة جديدة</button></div>`}
  else msg=`<p class="msg">${mine!=null?(g.turn===mine?g2(mine,'دورك يا محمد','دورك يا منار'):`مستنيين ${P[g.turn]}…`):`دور <span class="c${g.turn}">${P[g.turn]}</span>`}</p>`;
@@ -468,7 +499,7 @@ function parseCode(s){s=digits(s);
 function quizResult(q){const set=QS[q.r-1];
  const k=[0,1].map(p=>q.G[p].filter((x,i)=>x===q.A[1-p][i]).length);
  const w=k[0]===k[1]?-1:(k[0]>k[1]?0:1);
- if(w>=0&&!q.counted){W[w]++;saveW();q.counted=1}
+ if(w>=0&&!q.counted){recordWin(q.gid||('q'+(q.ts||Date.now())),w,'quiz');q.counted=1}
  const tot=k[0]+k[1],line=tot>=13?'توأم روح بجد.':tot>=9?'قريبين من بعض قوي.':tot>=5?'لسه في حاجات حلوة تكتشفوها.':'يلا نتعرّف على بعض من الأول، وده أحلى جزء.';
  return`<div class="banner"><h3>${w<0?'تعادل!':w===0?'محمد يعرف منار أكتر':'منار تعرف محمد أكتر'}</h3><p style="margin:6px 0 0">${line}</p></div>
  <div class="res"><div class="p0"><span class="who">محمد خمّن صح</span><b class="c0">${k[0]}/8</b></div><div class="p1"><span class="who">منار خمّنت صح</span><b class="c1">${k[1]}/8</b></div></div>
@@ -562,7 +593,7 @@ function gBase(o){return Object.assign({gid:rid(),ts:Date.now(),v:0,mode:'local'
 function gPush(k){const s=S[k];if(!s)return;s.v=(s.v||0)+1;if(s.mode==='live'&&linked())lsend({t:'st',k,s})}
 function gMine(s){return s.mode==='live'?L.me:s.mode==='code'?s.me:s.bot!=null?1-s.bot:null}
 function gCan(s,turn){if(BOTACT)return true;return s.mode==='local'?(s.bot==null||turn!==s.bot):turn===gMine(s)}
-function countWin(s,w){if(!S.cg)S.cg=[];if(w<0||S.cg.includes(s.gid))return;W[w]++;saveW();S.cg.push(s.gid);if(S.cg.length>30)S.cg.shift()}
+function countWin(s,w){const k=Object.keys(GS).find(x=>S[x]===s)||s.scr||'';recordWin(s.gid,w,k)}
 const h2=a=>Array.isArray(a)&&a.length===2&&a.every(x=>isInt(x,0,9999));
 const VAL={
  ludo:s=>(s.k===2||s.k===4)&&isInt(s.t,0,1)&&Array.isArray(s.tok)&&s.tok.length===2&&s.tok.every(a=>Array.isArray(a)&&a.length===s.k&&a.every(x=>isInt(x,-1,56)))&&isInt(s.die||0,0,6),
