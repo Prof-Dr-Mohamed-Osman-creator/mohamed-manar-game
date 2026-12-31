@@ -121,6 +121,10 @@ textarea.in{width:100%;border-radius:14px;border:2px solid var(--line);backgroun
 .modes{display:grid;gap:6px;margin:0 0 12px}.modes .seg{min-height:42px;font-size:14px;padding:0 4px}
 .feed{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px 14px;margin:0 0 12px}.feed h3{font-size:15px;color:var(--soft);margin:0 0 6px;font-weight:700}.fr{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-top:1px solid var(--line);font-weight:700}.fr:first-of-type{border-top:0}.fr .fg{color:var(--soft);font-size:14px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--wine);color:#fff;padding:12px 20px;border-radius:16px;font-weight:800;font-size:16px;box-shadow:0 8px 30px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;z-index:50;max-width:90vw;text-align:center}.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.rev{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;background:#1f6b46;padding:7px;border-radius:14px;max-width:430px;margin:8px auto 0}.rvc{aspect-ratio:1/1;border:0;border-radius:7px;background:#2a7d54;padding:0;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center}.rvc:disabled{cursor:default}.rvc.ls{box-shadow:inset 0 0 0 3px #ffb627}.rvc .disc{font-style:normal;width:84%;height:84%;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}.disc.k0{background:var(--teal)}.disc.k1{background:var(--rose)}.rvc .hint{width:28%;height:28%;border-radius:50%;background:#ffffff66}
+.nrow{display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:center;padding:6px 8px;border-radius:12px;background:var(--card);border:1px solid var(--line);margin-bottom:6px}.nrow .nn{color:var(--soft);font-weight:700}.nrow .nd{font-family:Lalezar,monospace;font-size:22px;letter-spacing:3px}.nrow .nf{font-size:13px;color:var(--soft);text-align:end}.nrow .bul{color:var(--teal)}.nrow .cow{color:var(--gold)}.nguesses{margin:8px 0}
+.canvas{background:#fff;border:1px solid var(--line);border-radius:18px;padding:8px;margin:4px 0 10px}.canvas svg{display:block;width:100%;max-width:340px;margin:0 auto}.cr{stroke:#333;stroke-width:2;cursor:pointer}.pal2{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.pal2 .seg{flex:1;min-width:70px;min-height:40px;font-size:14px}.swatches{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:10px}.sw{aspect-ratio:1/1;border-radius:50%;border:3px solid var(--line);padding:0;min-width:0}.sw.on{border-color:var(--ink);transform:scale(1.08)}
+.room{background:#fff;border:1px solid var(--line);border-radius:18px;padding:6px;margin:4px 0 10px}.room svg{display:block;width:100%;max-width:360px;margin:0 auto}.slot{cursor:pointer}.slot.empty{fill:#00000010;stroke:#00000022;stroke-dasharray:3 3}.tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.itool{min-height:46px;min-width:46px;font-size:22px;border-radius:12px;border:2px solid var(--line);background:var(--card)}.itool.on{border-color:var(--rose);background:var(--rose)}.crow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.crow span{font-weight:700;font-size:14px;min-width:84px}.crow .sw{width:34px;height:34px;flex:none}
 @media (prefers-reduced-motion:reduce){.toast{transition:opacity .3s}.wh,.pill{transition:none}.c4c.drop,.mc.up{animation:none}}
 </style>
 </head>
@@ -251,7 +255,7 @@ const partnerOn=()=>L.st==='ok'&&Date.now()-L.seen<20000;
 const other=()=>L.me==null?'':P[1-L.me];
 function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;setTimeout(no,9000);document.head.appendChild(s)})}
 async function getMqtt(){if(window.__MockMqtt)return window.__MockMqtt;if(window.mqtt)return window.mqtt;for(const u of LIBS){try{await loadScript(u);if(window.mqtt)return window.mqtt}catch(e){}}throw new Error('lib')}
-function rerender(){if(['home','live','dots','dotsMenu','quizMenu','quiz','wheel','ludo','ludoMenu','xo','xoMenu','tod','dice','c4','mem','emo','who','rps','dama','snk','bs','kw','dom','snt','crd','wyr','date'].includes(S.scr)&&!(S.scr==='wheel'&&Date.now()<WH.until))render()}
+function rerender(){if(['home','live','dots','dotsMenu','quizMenu','quiz','wheel','ludo','ludoMenu','xo','xoMenu','tod','dice','c4','mem','emo','who','rps','dama','snk','bs','kw','dom','snt','crd','wyr','date','rev','num','col','dec'].includes(S.scr)&&!(S.scr==='wheel'&&Date.now()<WH.until))render()}
 function lsend(m){m.id=L.did+'-'+(++L.n);m.q=L.n;m.from=L.did;if(m.me==null)m.me=L.me;rsend(m);if(!L.clients.length||m.t==='ping'&&!L.mqOk)return;const s=JSON.stringify(m);
  for(const c of L.clients){try{if(c.connected)c.publish(topic(),s,{qos:1})}catch(e){}}}
 function rsend(m){if(!RM.r||!RM.alive||m.t==='ping')return;const key=m.t==='st'?'st_'+m.k:m.t;RM.ring[key]=m;
@@ -353,6 +357,8 @@ ${gcard('dom','دومينو','7 حجارة لكل واحد، واللي يخلّ
 ${gcard('bs','الحرب البحرية','خبّوا مراكبكم واضربوا أسطول التاني لحد ما يغرق.',icoBs)}
 ${gcard('kw','كلمة السر','واحد يختار كلمة والتاني يخمّنها حرف حرف.',icoKw)}
 ${gcard('snk','سلم وتعبان','سلالم وتعابين، وخانات قلب فيها تحديات حلوة أو شقية.',icoSnk)}
+${gcard('rev','قلب القلوب','حط قطعك واقلب قطع التاني لصفك، واللي يملك أكتر يكسب.',icoRev)}
+${gcard('num','خمّن الرقم السري','واحد يخبّي رقم والتاني يخمّنه بالتلميحات.',icoNum)}
 </div>
 <h2 class="gsec">لينا احنا الاتنين بس 🔥</h2><p>ألعاب شقية ورومانسية للأزواج.</p>
 <div class="games">
@@ -364,6 +370,11 @@ ${gcard('crd','كروت التحدي','اسحب كارت ونفّذه في دق�
 ${gcard('wyr','تفضّلوا إيه؟','اختيارين لكل سؤال، وتشوفوا مختارين نفس الحاجة ولا لأ.',icoWyr)}
 ${gcard('snt','كمّل الجملة','جملة ناقصة، واحد يكمّلها بصراحة والتاني يقيّم بالقلوب.',icoSnt)}
 ${gcard('date','عجلة السهرة','لفّوا العجلة واختاروا خطة سهرتكم الجاية.',icoDate)}
+</div>
+<h2 class="gsec">إبداع وتلوين سوا 🎨</h2><p>لوّنوا وأثّثوا مع بعض في نفس اللحظة.</p>
+<div class="games">
+${gcard('col','تلوين سوا','اختاروا صورة ولوّنوها سوا بالألوان اللي تحبوها.',icoCol)}
+${gcard('dec','ديكور أوضتنا','أثّثوا أوضة وغيّروا ألوانها وحطّوا اللي يعجبكم.',icoDec)}
 </div>
 ${DP?'<button class="btn sec" data-a="install" style="margin-bottom:6px">ثبّت اللعبة كتطبيق</button>':''}
 <button class="link" data-go="help">إزاي نلعب سوا من موبايلين؟</button>
@@ -585,7 +596,7 @@ const A={
  install:async()=>{if(!DP)return;try{DP.prompt();await DP.userChoice}catch(e){}DP=null;render()}
 };
 /* ---------- أدوات مشتركة للألعاب الجديدة ---------- */
-const GS={ludo:'ludo',xo:'xo',tod:'tod',dice:'dice',c4:'c4',mem:'mem',emo:'emo',who:'who',rps:'rps',dama:'dama',snk:'snk',bs:'bs',kw:'kw',dom:'dom',snt:'snt',crd:'crd',wyr:'wyr',date:'date'},RS={ludo:0,dice:0};
+const GS={ludo:'ludo',xo:'xo',tod:'tod',dice:'dice',c4:'c4',mem:'mem',emo:'emo',who:'who',rps:'rps',dama:'dama',snk:'snk',bs:'bs',kw:'kw',dom:'dom',snt:'snt',crd:'crd',wyr:'wyr',date:'date',rev:'rev',num:'num',col:'col',dec:'dec'},RS={ludo:0,dice:0};
 const rid=()=>Math.random().toString(36).slice(2,9);
 const nextT=()=>{const t=store.get('mm_next',1);store.set('mm_next',1-t);return t};
 const isInt=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b;
@@ -618,9 +629,9 @@ const VAL={
 };
 function applySt(k,s){if(!GS[k]||!s||typeof s!=='object'||!VAL[k](s))return;
  s.mode='live';s.me=null;if(typeof s.note!=='string')s.note='';s.note=s.note.slice(0,120);
- const cur=S[k]&&S[k].mode==='live'?S[k]:null;const mg=mergeSt(k,cur,s);if(mg){if(JSON.stringify(mg)!==JSON.stringify(cur)){S[k]=mg;if(S.scr===GS[k])render()}if(k==='bs')bsAuto();return}
+ const cur=S[k]&&S[k].mode==='live'?S[k]:null;const mg=mergeSt(k,cur,s);if(mg){if(JSON.stringify(mg)!==JSON.stringify(cur)){S[k]=mg;if(S.scr===GS[k])render()}if(k==='bs')bsAuto();if(k==='num')numAuto();return}
  if(!newer(cur,s))return;const fr=!cur||cur.gid!==s.gid;S[k]=s;
- if(fr){setMode(k,'live');maybeGo(GS[k])}else if(S.scr===GS[k])render();if(k==='bs')bsAuto()}
+ if(fr){setMode(k,'live');maybeGo(GS[k])}else if(S.scr===GS[k])render();if(k==='bs')bsAuto();if(k==='num')numAuto()}
 function liveNote(s){const k=Object.keys(GS).find(x=>S[x]===s);return liveNote0(s)+(s.mode==='live'&&!partnerOn()&&k?`<button class="link" data-a="toLocal" data-k="${k}">${other()} مش موجود${L.me===0?'ة':''}؟ كمّل على الموبايل ده</button>`:'')}
 function liveNote0(s){return s.mode==='live'?`<p class="note" style="text-align:center">${partnerOn()?`متصلين مع ${other()} ♥`:linked()?`${other()} مش ظاهر دلوقتي. اللعب هيوصله أول ما يرجع.`:'الاتصال مقفول. ادخلوا الغرفة تاني من الصفحة الرئيسية.'}</p>`:''}
 function turnMsg(s,turn,doing){const mine=gMine(s);
@@ -1313,15 +1324,18 @@ const BOT={
  mem:g=>{const i=memBest(g);if(i>=0)memFlip(i)},
  snk:g=>{if(g.card>=0)snkDone();else snkRoll()},
  kw:g=>{if(g.st===0){const c=Math.floor(Math.random()*KWB.length);g.w=rnd(KWB[c]);g.cat=c;g.st=1;g.gs='';g.ok=false;gPush('kw');render()}else if(g.st===1)kwGuess(kwBotLetter(g));else newRound('kw',kwMk)},
- rps:()=>{}
+ rps:()=>{},
+ rev:g=>{const i=revBest(g);if(i>=0)revMove(i)},
+ num:g=>{if(g.st===0){S_NUMSEC[g.gid]=numRandSec();g.st=1;g.gs=[];g.ok=false;g.pend='';g.reveal='';gPush('num');render()}else if(g.st===1){g.pend=numBotGuess(g);numResolve(g);render()}else newRound('num',numMk)}
 };
-const BOTD={ludo:950,dama:1000,mem:950,kw:800,dots:800};
+const BOTD={ludo:950,dama:1000,mem:950,kw:800,dots:800,rev:650,num:700};
 function botTurn(k,g){if(g.over&&k!=='kw')return false;
  if(k==='dots')return g.turn===g.bot;if(k==='rps')return false;
  if(k==='mem')return g.t===g.bot&&g.f.length<2;
  if(k==='kw')return(g.st===0&&g.t===g.bot)||(g.st===1&&1-g.t===g.bot)||(g.st===2&&1-g.t===g.bot);
  if(k==='ludo')return g.t===g.bot&&!LW.tm;
  if(k==='snk')return g.t===g.bot&&!SW.tm;
+ if(k==='num')return(g.st===0&&g.t===g.bot)||(g.st===1&&1-g.t===g.bot)||(g.st===2&&1-g.t===g.bot);
  return g.t===g.bot}
 function botTick(){clearTimeout(BTM);const k=S.scr,g=S[k],f=BOT[k];if(!f||!g||g.mode!=='local'||g.bot==null||!botTurn(k,g))return;
  const sig=g.gid+':'+(g.v||0)+':'+(g.die||0);BTM=setTimeout(()=>{const x=S[k];if(!x||x.gid+':'+(x.v||0)+':'+(x.die||0)!==sig||S.scr!==k||!botTurn(k,x))return;BOTACT=true;try{f(x)}finally{BOTACT=false}},BOTD[k]||750)}
@@ -1341,7 +1355,136 @@ function snkView(g){if(SW.gid!==g.gid||!SW.pos){clearInterval(SW.tm);SW={gid:g.g
  if(p>=0&&land>a&&land-a<=6&&g.pos[1-p]===SW.pos[1-p]&&!reduce){const st=[];for(let x=a+1;x<=land;x++)st.push(x);if(g.pos[p]!==land)st.push(g.pos[p]);
   SW.tm=setInterval(()=>{SW.pos[p]=st.shift();if(!st.length){clearInterval(SW.tm);SW.tm=0;const x=S.snk;SW.pos=(x&&x.gid===SW.gid?x.pos:g.pos).slice()}if(S.scr==='snk')render()},220);return SW.pos}
  SW.pos=g.pos.slice();return g.pos}
-['dots','ludo','xo','c4','mem','emo','who','rps','tod','dice','dama','snk','bs','kw','dom','snt','crd','wyr','date'].forEach(k=>{const f=V[k],tag='<section class="wrap">';V[k]=()=>{const h=f(),i=h.indexOf(tag);return i<0||!S[k]?h:h.slice(0,i+tag.length)+modeBar(k)+h.slice(i+tag.length)}});
+['dots','ludo','xo','c4','mem','emo','who','rps','tod','dice','dama','snk','bs','kw','dom','snt','crd','wyr','date','rev','num','col','dec'].forEach(k=>{const f=V[k],tag='<section class="wrap">';V[k]=()=>{const h=f(),i=h.indexOf(tag);return i<0||!S[k]?h:h.slice(0,i+tag.length)+modeBar(k)+h.slice(i+tag.length)}});
+
+/* ================= ألعاب جديدة مبهرة ================= */
+/* ---------- ريفيرسي (أوثيلو): قلب القلوب ---------- */
+const RVDIRS=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+function revFlips(b,i,p){if(b[i]!=='-')return[];const r=i>>3,c=i&7,o=1-p,out=[];
+ for(const[dr,dc]of RVDIRS){let rr=r+dr,cc=c+dc;const line=[];
+  while(rr>=0&&rr<8&&cc>=0&&cc<8&&b[rr*8+cc]===String(o)){line.push(rr*8+cc);rr+=dr;cc+=dc}
+  if(line.length&&rr>=0&&rr<8&&cc>=0&&cc<8&&b[rr*8+cc]===String(p))for(const x of line)out.push(x)}
+ return out}
+function revMoves(b,p){const m=[];for(let i=0;i<64;i++)if(b[i]==='-'&&revFlips(b,i,p).length)m.push(i);return m}
+const revCount=b=>[0,1].map(p=>[...b].filter(x=>x===String(p)).length);
+function revMk(g){const a=Array(64).fill('-');a[27]='1';a[28]='0';a[35]='0';a[36]='1';return{b:a.join(''),t:nextT(),over:false,win:-1,last:-1,skip:-1,h:hKeep(g)}}
+function revStep(g){const o=1-g.t;g.skip=-1;
+ if(revMoves(g.b,o).length){g.t=o;return}
+ if(revMoves(g.b,g.t).length){g.skip=o;return}
+ const c=revCount(g.b);g.over=true;g.win=c[0]===c[1]?-1:c[0]>c[1]?0:1;if(g.win>=0)g.h[g.win]++}
+function revMove(i){const g=S.rev;if(!g||g.over||!gCan(g,g.t)||!isInt(i,0,63))return;const fl=revFlips(g.b,i,g.t);if(!fl.length)return;
+ const a=[...g.b];a[i]=String(g.t);for(const x of fl)a[x]=String(g.t);g.b=a.join('');g.last=i;revStep(g);gPush('rev');render()}
+const RVW=i=>{const r=i>>3,c=i&7,cor=(r===0||r===7)&&(c===0||c===7),xsq=((r===1||r===6)&&(c===1||c===6)),ed=r===0||r===7||c===0||c===7,nx=(r<=1||r>=6)&&(c<=1||c>=6);
+ return cor?40:xsq?-15:nx&&ed?8:nx?-6:ed?6:1};
+function revBest(g){const ms=revMoves(g.b,g.t);if(!ms.length)return-1;if(Math.random()<.12)return rnd(ms);
+ return ms.map(i=>[RVW(i)+revFlips(g.b,i,g.t).length*0.25+Math.random()*0.6,i]).sort((a,b)=>b[0]-a[0])[0][1]}
+V.rev=()=>{const g=autoState('rev',revMk),cnt=revCount(g.b),can=!g.over&&gCan(g,g.t),mv=can?revMoves(g.b,g.t):[];if(g.over)countWin(g,g.win);
+ const msg=g.over?winBan(g,'rev',`${cnt[0]} ★ لمحمد و${cnt[1]} ♥ لمنار.`):turnMsg(g,g.t,'حط قطعة وتقلب قطع التاني')+(g.skip>=0?`<p class="note" style="text-align:center;margin-top:-4px">${P[g.skip]} ${g2(g.skip,'معندوش','معندهاش')} حركة، فالدور رجع لـ${P[g.t]}</p>`:'');
+ const ord=[...Array(64).keys()];if(gMine(g)===1)ord.reverse();
+ return`${bar('قلب القلوب')}<section class="wrap">${scorePills(g,cnt,g.over?-1:g.t)}${msg}
+<div class="rev" dir="ltr">${ord.map(i=>{const v=g.b[i],hint=mv.includes(i);return`<button class="rvc ${i===g.last?'ls':''}" ${hint?`data-a="rev" data-v="${i}"`:'disabled'} aria-label="خانة ${i+1}">${v==='-'?(hint?'<i class="hint"></i>':''):`<i class="disc k${v}">${SYM[v]}</i>`}</button>`}).join('')}</div>
+<p class="note">حط قطعتك بحيث تحاصر قطع التاني بين قطعتين ليك، فتقلبهم لصفك. اللي يملك قطع أكتر في الآخر يكسب.</p>${liveNote(g)}</section>`};
+
+/* ---------- خمّن الرقم السري (الرقم مايتبعتش للطرف التاني) ---------- */
+const S_NUMSEC={};
+function numMk(g){return{t:g?1-g.t:nextT(),st:0,gs:[],pend:'',ok:false,reveal:'',h:hKeep(g)}}
+const num4=s=>/^[0-9]{4}$/.test(s)&&new Set(s).size===4;
+const bcCalc=(sec,gx)=>{let b=0,c=0;for(let i=0;i<4;i++){if(gx[i]===sec[i])b++;else if(sec.indexOf(gx[i])>=0)c++}return{b,c}};
+function numSet(){const g=S.num,i=document.getElementById('nsec'),er=document.getElementById('nerr');if(!g||g.st!==0||!gCan(g,g.t)||!i)return;
+ const v=(i.value||'').replace(/\D/g,'').slice(0,4);if(!num4(v)){if(er)er.textContent='اكتب 4 أرقام مختلفة (من غير تكرار).';return}
+ S_NUMSEC[g.gid]=v;g.st=1;g.gs=[];g.ok=false;g.pend='';g.reveal='';i.value='';gPush('num');render()}
+function numResolve(g){const sec=S_NUMSEC[g.gid];if(!sec||!g.pend||!num4(g.pend))return;const r=bcCalc(sec,g.pend),d=g.pend;g.pend='';g.gs.push({d,b:r.b,c:r.c});
+ if(r.b===4){g.st=2;g.ok=true;g.h[1-g.t]++;g.reveal=sec}else if(g.gs.length>=8){g.st=2;g.ok=false;g.h[g.t]++;g.reveal=sec}gPush('num')}
+function numAuto(){const g=S.num;if(!g||g.st!==1||!g.pend||!S_NUMSEC[g.gid])return;numResolve(g);if(S.scr==='num')render()}
+function numGuess(){const g=S.num,i=document.getElementById('nguess'),er=document.getElementById('ngerr');if(!g||g.st!==1||!gCan(g,1-g.t)||!i)return;
+ const v=(i.value||'').replace(/\D/g,'').slice(0,4);if(!num4(v)){if(er)er.textContent='4 أرقام مختلفة.';return}i.value='';g.pend=v;
+ if(S_NUMSEC[g.gid])numResolve(g);else gPush('num');render()}
+let NBC={gid:'',pool:null};
+function numBotGuess(g){if(NBC.gid!==g.gid||!NBC.pool){NBC={gid:g.gid,pool:[]};
+  for(let a=0;a<10;a++)for(let b2=0;b2<10;b2++)for(let c2=0;c2<10;c2++)for(let d2=0;d2<10;d2++){if(a!==b2&&a!==c2&&a!==d2&&b2!==c2&&b2!==d2&&c2!==d2)NBC.pool.push(''+a+b2+c2+d2)}}
+ for(const gg of g.gs)NBC.pool=NBC.pool.filter(x=>{const r=bcCalc(x,gg.d);return r.b===gg.b&&r.c===gg.c});
+ return NBC.pool.length?NBC.pool[Math.floor(Math.random()*NBC.pool.length)]:numRandSec()}
+function numRandSec(){const d=[0,1,2,3,4,5,6,7,8,9];for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}return d.slice(0,4).join('')}
+V.num=()=>{const g=autoState('num',numMk),loc=g.mode==='local'&&g.bot==null,mine=gMine(g),q=1-g.t;let body;
+ if(g.st===0){body=loc||mine===g.t?`<p class="msg"><span class="c${g.t}">${P[g.t]}</span> ${g2(g.t,'يختار','تختار')} رقم سري${loc?` و${P[q]} ${g2(q,'ميبصّش','متبصّش')} 🙈`:''}</p>
+<div class="stack"><input class="in" id="nsec" data-keep type="password" inputmode="numeric" maxlength="4" placeholder="4 أرقام مختلفة" aria-label="الرقم السري"><button class="btn ${g.t?'pri':'tea'}" data-a="nset">${g2(g.t,'جهّز','جهّزي')} الرقم</button><p class="err" id="nerr"></p></div>`
+  :`<p class="msg">${P[g.t]} ${g2(g.t,'بيجهّز','بتجهّز')} الرقم… 🤫</p>`}
+ else{const rows=g.gs.map((x,n)=>`<div class="nrow"><span class="nn">${n+1}</span><span class="nd">${x.d.split('').join(' ')}</span><span class="nf"><b class="bul">${x.b}</b> في مكانه · <b class="cow">${x.c}</b> في غير مكانه</span></div>`).join('');
+  if(g.st===1){const cg=gCan(g,q),wait=g.pend?`<p class="msg">⏳ بنحسب…</p>`:'';body=`<div class="nguesses">${rows||'<p class="note" style="margin:0">خمّن الرقم. ليك 8 محاولات.</p>'}</div>${wait}
+${cg&&!g.pend?`<div class="stack"><input class="in" id="nguess" data-keep inputmode="numeric" maxlength="4" placeholder="تخمينك: 4 أرقام" aria-label="تخمين"><button class="btn ${q?'pri':'tea'}" data-a="nguess">خمّن (${8-g.gs.length} فاضلين)</button><p class="err" id="ngerr"></p></div>`:cg?'':`<p class="msg">${P[q]} ${g2(q,'بيخمّن','بتخمّن')}… جرّب ${g.gs.length} مرة</p>`}`}
+  else{const sec=g.reveal||S_NUMSEC[g.gid]||'';body=`<div class="banner"><h3>${g.ok?`${P[q]} ${g2(q,'عرف','عرفت')} الرقم 🎉`:`${P[q]} ${g2(q,'معرفش','معرفتش')} 😅`}</h3><p style="margin:6px 0 12px">${sec?`الرقم كان <b>${sec.split('').join(' ')}</b>. `:''}نقطة لـ${P[g.ok?q:g.t]}.</p>
+<div class="nguesses">${rows}</div><button class="btn sec" data-a="again" data-k="num">جولة جديدة</button></div>`}}
+ return`${bar('خمّن الرقم السري')}<section class="wrap">${scorePills(g,g.h,-1)}${body}
+<p class="note">واحد يختار رقم من 4 خانات بأرقام مختلفة، والتاني يخمّن. بعد كل تخمين تعرف كام رقم صح في مكانه وكام صح في غير مكانه. الرقم السري مابيتبعتش لموبايل التاني.</p>${liveNote(g)}</section>`};
+
+/* ---------- تلوين سوا ---------- */
+const COLP=['#e2304b','#ff8a3d','#ffd23f','#6ddf6d','#2fb8c6','#4d7cff','#9b5de5','#ff7fb6','#8a5a2b','#2a2a2a','#ffffff','#c0c7d0'];
+const PICS=[
+ {n:'وردة',p:['<rect x="145" y="150" width="10" height="110" fill="FILL"/>','<ellipse cx="120" cy="205" rx="34" ry="16" fill="FILL" transform="rotate(-25 120 205)"/>','<ellipse cx="182" cy="215" rx="34" ry="16" fill="FILL" transform="rotate(25 182 215)"/>','<ellipse cx="150" cy="95" rx="26" ry="34" fill="FILL"/>','<ellipse cx="112" cy="120" rx="26" ry="32" fill="FILL" transform="rotate(-55 112 120)"/>','<ellipse cx="188" cy="120" rx="26" ry="32" fill="FILL" transform="rotate(55 188 120)"/>','<ellipse cx="124" cy="152" rx="26" ry="30" fill="FILL" transform="rotate(-30 124 152)"/>','<ellipse cx="176" cy="152" rx="26" ry="30" fill="FILL" transform="rotate(30 176 152)"/>','<circle cx="150" cy="135" r="24" fill="FILL"/>']},
+ {n:'بيت',p:['<rect x="60" y="130" width="180" height="120" fill="FILL"/>','<polygon points="45,132 150,55 255,132" fill="FILL"/>','<rect x="128" y="185" width="44" height="65" fill="FILL"/>','<rect x="78" y="150" width="40" height="36" fill="FILL"/>','<rect x="182" y="150" width="40" height="36" fill="FILL"/>','<circle cx="240" cy="58" r="22" fill="FILL"/>','<ellipse cx="80" cy="70" rx="30" ry="16" fill="FILL"/>']},
+ {n:'فراشة',p:['<ellipse cx="150" cy="150" rx="10" ry="46" fill="FILL"/>','<ellipse cx="108" cy="112" rx="40" ry="34" fill="FILL"/>','<ellipse cx="192" cy="112" rx="40" ry="34" fill="FILL"/>','<ellipse cx="114" cy="188" rx="32" ry="28" fill="FILL"/>','<ellipse cx="186" cy="188" rx="32" ry="28" fill="FILL"/>','<circle cx="104" cy="110" r="10" fill="FILL"/>','<circle cx="196" cy="110" r="10" fill="FILL"/>'],o:'<path d="M150 108 Q138 70 120 58 M150 108 Q162 70 180 58" fill="none" stroke="#333" stroke-width="3"/>'},
+ {n:'قطة',p:['<ellipse cx="150" cy="205" rx="58" ry="46" fill="FILL"/>','<circle cx="150" cy="120" r="56" fill="FILL"/>','<polygon points="104,78 96,30 142,66" fill="FILL"/>','<polygon points="196,78 204,30 158,66" fill="FILL"/>','<circle cx="128" cy="116" r="9" fill="FILL"/>','<circle cx="172" cy="116" r="9" fill="FILL"/>','<polygon points="150,130 142,140 158,140" fill="FILL"/>'],o:'<path d="M150 140 V152 M150 152 Q134 156 126 150 M150 152 Q166 156 174 150 M96 128 H70 M96 136 H72 M204 128 H230 M204 136 H228" fill="none" stroke="#333" stroke-width="2.5"/>'},
+ {n:'قلب ونجوم',p:['<path d="M150 235 C60 175 70 95 112 95 C140 95 150 120 150 120 C150 120 160 95 188 95 C230 95 240 175 150 235Z" fill="FILL"/>','<circle cx="60" cy="70" r="16" fill="FILL"/>','<circle cx="245" cy="80" r="14" fill="FILL"/>','<circle cx="235" cy="200" r="14" fill="FILL"/>','<circle cx="55" cy="200" r="13" fill="FILL"/>']}
+];
+function colMk(g){return{pic:g&&isInt(g.pic,0,PICS.length-1)?g.pic:0,fill:{}}}
+function colPaint(i){const g=S.col;if(!g||!isInt(i,0,40))return;const c=isInt(S.colSel,0,COLP.length-1)?S.colSel:0;g.fill[i]=c;gPush('col');render()}
+V.col=()=>{const g=autoState('col',colMk),pic=PICS[g.pic],sel=isInt(S.colSel,0,COLP.length-1)?S.colSel:0;
+ return`${bar('تلوين سوا')}<section class="wrap">
+<div class="pal2">${PICS.map((p,i)=>`<button class="seg ${g.pic===i?'on':''}" data-a="colpic" data-v="${i}">${esc(p.n)}</button>`).join('')}</div>
+<div class="canvas"><svg viewBox="0 0 300 270" dir="ltr" role="img" aria-label="${esc(pic.n)}">${pic.p.map((s,i)=>s.replace('fill="FILL"',`fill="${g.fill[i]!=null?COLP[g.fill[i]]:'#fff'}" data-a="colp" data-v="${i}" class="cr"`)).join('')}${pic.o||''}</svg></div>
+<div class="swatches">${COLP.map((c,i)=>`<button class="sw ${sel===i?'on':''}" data-a="colsel" data-v="${i}" style="background:${c}" aria-label="لون ${i+1}"></button>`).join('')}</div>
+<button class="btn sec" data-a="colclear">امسح اللوحة</button>
+<p class="note">اختاروا لون ودوسوا على أي جزء علشان تلوّنوه. وانتوا متصلين، الاتنين بتلوّنوا نفس الصورة مع بعض.</p>${liveNote(g)}</section>`};
+
+/* ---------- ديكور أوضتنا ---------- */
+const DITEMS=['🛋️','🛏️','🪴','🕯️','🖼️','🎈','🧸','🌹','💡','📚','🪞','🕰️','🐱','🎀','⭐','🍾','🎸','🪟'];
+const DWALL=['#f3e4d7','#dce9f5','#e7e0f2','#e2f0e2','#fbe0e6','#efe9dd'],DFLOOR=['#c79a6b','#b0774c','#9a9a9a','#d8c08a','#8a5a3a','#cfcfcf'];
+const DSLOT=[[42,150],[96,164],[150,150],[204,164],[258,150],[60,96],[150,88],[240,96],[150,120],[110,120]];
+function decMk(g){return{wall:g?g.wall:0,floor:g?g.floor:0,items:{}}}
+function decPlace(i){const g=S.dec;if(!g||!isInt(i,0,DSLOT.length-1))return;const s=S.decSel;if(s==='x')delete g.items[i];else if(isInt(s,0,DITEMS.length-1))g.items[i]=s;else return;gPush('dec');render()}
+V.dec=()=>{const g=autoState('dec',decMk),sel=S.decSel;
+ return`${bar('ديكور أوضتنا')}<section class="wrap">
+<div class="room"><svg viewBox="0 0 300 200" dir="ltr" role="img" aria-label="الأوضة">
+<rect x="0" y="0" width="300" height="140" fill="${DWALL[g.wall]||DWALL[0]}"/><rect x="0" y="140" width="300" height="60" fill="${DFLOOR[g.floor]||DFLOOR[0]}"/>
+<rect x="20" y="24" width="64" height="48" rx="4" fill="#bfe0ff" stroke="#fff" stroke-width="4"/><line x1="52" y1="24" x2="52" y2="72" stroke="#fff" stroke-width="4"/>
+${DSLOT.map((xy,i)=>g.items[i]!=null?`<text x="${xy[0]}" y="${xy[1]}" text-anchor="middle" font-size="26">${DITEMS[g.items[i]]}</text>`:'').join('')}
+${DSLOT.map((xy,i)=>`<circle cx="${xy[0]}" cy="${xy[1]-8}" r="20" fill="transparent" data-a="decp" data-v="${i}" class="slot ${g.items[i]!=null?'':'empty'}"/>`).join('')}
+</svg></div>
+<div class="tools"><button class="itool ${sel==='x'?'on':''}" data-a="decsel" data-v="x">🧽 مسح</button>${DITEMS.map((e,i)=>`<button class="itool ${sel===i?'on':''}" data-a="decsel" data-v="${i}">${e}</button>`).join('')}</div>
+<div class="crow"><span>لون الحيطة</span>${DWALL.map((c,i)=>`<button class="sw ${g.wall===i?'on':''}" data-a="decwall" data-v="${i}" style="background:${c}" aria-label="حيطة ${i+1}"></button>`).join('')}</div>
+<div class="crow"><span>لون الأرضية</span>${DFLOOR.map((c,i)=>`<button class="sw ${g.floor===i?'on':''}" data-a="decfloor" data-v="${i}" style="background:${c}" aria-label="أرضية ${i+1}"></button>`).join('')}</div>
+<button class="btn sec" data-a="decclear">فضّي الأوضة</button>
+<p class="note">اختاروا حاجة وحطّوها في الأوضة، وغيّروا ألوان الحيطة والأرضية. وانتوا متصلين، بتأثثوا الأوضة سوا.</p>${liveNote(g)}</section>`};
+
+/* ---------- دمج + تحقق + أيقونات ---------- */
+const mapMerge=(c,s,key)=>{const hi=(s.v||0)>=(c.v||0)?s:c,lo=hi===s?c:s;return Object.assign({},lo[key],hi[key])};
+MERGE.col=(c,s)=>({fill:mapMerge(c,s,'fill')});
+MERGE.dec=(c,s)=>{const hi=(s.v||0)>=(c.v||0)?s:c;return{items:mapMerge(c,s,'items'),wall:hi.wall,floor:hi.floor}};
+Object.assign(VAL,{
+ rev:s=>typeof s.b==='string'&&/^[-01]{64}$/.test(s.b)&&isInt(s.t,0,1)&&isInt(s.win,-1,1)&&typeof s.over==='boolean'&&isInt(s.last,-1,63)&&isInt(s.skip,-1,1)&&h2(s.h),
+ num:s=>isInt(s.t,0,1)&&isInt(s.st,0,2)&&typeof s.pend==='string'&&(s.pend===''||num4(s.pend))&&typeof s.reveal==='string'&&(s.reveal===''||num4(s.reveal))&&Array.isArray(s.gs)&&s.gs.length<=8&&s.gs.every(x=>x&&typeof x.d==='string'&&/^[0-9]{4}$/.test(x.d)&&isInt(x.b,0,4)&&isInt(x.c,0,4))&&typeof s.ok==='boolean'&&h2(s.h),
+ col:s=>isInt(s.pic,0,PICS.length-1)&&s.fill&&typeof s.fill==='object'&&Object.keys(s.fill).every(k=>isInt(+k,0,40)&&isInt(s.fill[k],0,COLP.length-1)),
+ dec:s=>isInt(s.wall,0,DWALL.length-1)&&isInt(s.floor,0,DFLOOR.length-1)&&s.items&&typeof s.items==='object'&&Object.keys(s.items).every(k=>isInt(+k,0,DSLOT.length-1)&&isInt(s.items[k],0,DITEMS.length-1))
+});
+const icoRev=`<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="6" width="52" height="52" rx="8" fill="#1f6b46"/><g stroke="#15543742" stroke-width="1"><path d="M19 6V58M32 6V58M45 6V58M6 19H58M6 32H58M6 45H58"/></g><circle cx="25" cy="25" r="7" fill="var(--teal)"/><circle cx="39" cy="25" r="7" fill="var(--rose)"/><circle cx="25" cy="39" r="7" fill="var(--rose)"/><circle cx="39" cy="39" r="7" fill="var(--teal)"/></svg>`;
+const icoNum=`<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="14" width="52" height="36" rx="10" fill="var(--wine)"/><text x="32" y="41" text-anchor="middle" font-family="Lalezar,monospace" font-size="22" fill="#fff" letter-spacing="3">7?4?</text></svg>`;
+const icoCol=`<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 8C18 8 8 18 8 31c0 10 8 15 15 15 4 0 5 3 3 6-2 4 1 6 6 6 13 0 24-10 24-24S46 8 32 8Z" fill="var(--card)" stroke="var(--line)" stroke-width="2"/><circle cx="22" cy="24" r="5" fill="var(--rose)"/><circle cx="40" cy="20" r="5" fill="var(--gold)"/><circle cx="46" cy="34" r="5" fill="var(--teal)"/><circle cx="26" cy="38" r="5" fill="#9b5de5"/></svg>`;
+const icoDec=`<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="8" width="52" height="34" fill="#f3e4d7"/><rect x="6" y="42" width="52" height="14" fill="#c79a6b"/><rect x="40" y="26" width="16" height="16" rx="3" fill="var(--teal)"/><rect x="12" y="30" width="18" height="12" rx="3" fill="var(--rose)"/><circle cx="21" cy="24" r="6" fill="#6ddf6d"/><rect x="19" y="24" width="4" height="8" fill="#8a5a2b"/></svg>`;
+Object.assign(A,{
+ rev:el=>revMove(+el.dataset.v),
+ nset:()=>numSet(),
+ nguess:()=>numGuess(),
+ colpic:el=>{const g=S.col,i=+el.dataset.v;if(!g||!isInt(i,0,PICS.length-1))return;S.col=gBase(Object.assign(colMk(g),{pic:i,mode:g.mode}));if(g.mode==='live')gPush('col');render()},
+ colp:el=>colPaint(+el.dataset.v),
+ colsel:el=>{S.colSel=+el.dataset.v;render()},
+ colclear:()=>{const g=S.col;if(!g)return;S.col=gBase(Object.assign(colMk(g),{mode:g.mode}));if(g.mode==='live')gPush('col');render()},
+ decp:el=>decPlace(+el.dataset.v),
+ decsel:el=>{S.decSel=el.dataset.v==='x'?'x':+el.dataset.v;render()},
+ decwall:el=>{const g=S.dec,i=+el.dataset.v;if(!g||!isInt(i,0,DWALL.length-1))return;g.wall=i;gPush('dec');render()},
+ decfloor:el=>{const g=S.dec,i=+el.dataset.v;if(!g||!isInt(i,0,DFLOOR.length-1))return;g.floor=i;gPush('dec');render()},
+ decclear:()=>{const g=S.dec;if(!g)return;S.dec=gBase(Object.assign(decMk(g),{mode:g.mode}));if(g.mode==='live')gPush('dec');render()}
+});
+;['rev','num','col','dec'].forEach(k=>{const f=V[k],tag='<section class="wrap">';V[k]=()=>{const h=f(),i=h.indexOf(tag);return i<0||!S[k]?h:h.slice(0,i+tag.length)+modeBar(k)+h.slice(i+tag.length)}});
 
 const icoTod=`<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="10" width="30" height="40" rx="7" fill="var(--teal)" transform="rotate(-10 21 30)"/><rect x="26" y="12" width="30" height="40" rx="7" fill="var(--rose)" transform="rotate(10 41 32)"/><text x="21" y="37" text-anchor="middle" font-family="Lalezar,sans-serif" font-size="18" fill="#fff" transform="rotate(-10 21 30)">؟</text><text x="42" y="39" text-anchor="middle" font-family="Lalezar,sans-serif" font-size="18" fill="#fff" transform="rotate(10 41 32)">!</text></svg>`;
 const icoDice=`<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="18" width="28" height="28" rx="7" fill="var(--rose)" transform="rotate(-12 20 32)"/><rect x="30" y="16" width="28" height="28" rx="7" fill="var(--wine)" transform="rotate(10 44 30)"/><path d="${heartPath(20,32,.32)}" fill="#fff"/><g fill="#fff"><circle cx="38" cy="24" r="2.8"/><circle cx="44" cy="30" r="2.8"/><circle cx="50" cy="36" r="2.8"/></g></svg>`;
@@ -1371,7 +1514,7 @@ Object.assign(A,{
  dhot:el=>{const g=S.dice;if(!g||g.d||!gCan(g,g.t))return;g.hot=el.dataset.v==='1';gPush('dice');render()},
  ddone:()=>diceDone(true),
  dskip:()=>diceDone(false),
- again:el=>{const k=el.dataset.k;if(!k){const g=S.dots;if(!g)return;const n=newGame(g.n,g.mode);n.me=g.me;if(g.bot!=null)n.bot=g.bot;S.dots=n;if(g.mode==='live')lsend({t:'dots',g:n});render();return}const mk={c4:c4Mk,mem:memMk,emo:emoMk,who:whoMk,rps:rpsMk,dama:damaMk,snk:snkMk,bs:bsMk,kw:kwMk,dom:domMk,snt:sntMk,crd:crdMk,wyr:wyrMk,date:dateMk}[k];if(mk)newRound(k,mk)},
+ again:el=>{const k=el.dataset.k;if(!k){const g=S.dots;if(!g)return;const n=newGame(g.n,g.mode);n.me=g.me;if(g.bot!=null)n.bot=g.bot;S.dots=n;if(g.mode==='live')lsend({t:'dots',g:n});render();return}const mk={c4:c4Mk,mem:memMk,emo:emoMk,who:whoMk,rps:rpsMk,dama:damaMk,snk:snkMk,bs:bsMk,kw:kwMk,dom:domMk,snt:sntMk,crd:crdMk,wyr:wyrMk,date:dateMk,rev:revMk,num:numMk}[k];if(mk)newRound(k,mk)},
  c4:el=>c4Drop(+el.dataset.v),
  mflip:el=>memFlip(+el.dataset.v),
  esug:el=>{const g=S.emo;if(!g||g.st!==0||!gCan(g,g.t))return;const c=+el.dataset.v,L2=EMB[c];if(!L2)return;S.eused=S.eused||{};let u=S.eused[c]||[];if(u.length>=L2.length)u=[];let i;do{i=Math.floor(Math.random()*L2.length)}while(u.includes(i));u.push(i);S.eused[c]=u;
